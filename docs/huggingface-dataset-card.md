@@ -53,7 +53,7 @@ MetaModel V9（MoLA）的实验归档：预训练/SFT 的原始日志与指标�
 
 ## 许可与归属
 
-实验归档中的日志、指标、报告与图表以 **CC BY 4.0** 发布，Copyright 2026 Yauntyours，见 [`LICENSE`](./LICENSE)。
+实验归档中的日志、指标、报告与图表以 **CC BY 4.0** 发布，Copyright 2026 Yauntyours，见 [`LICENSE`](https://huggingface.co/datasets/Yauntyours/MetaModel-Experiments/blob/main/LICENSE)。
 
 上游训练数据许可：
 
