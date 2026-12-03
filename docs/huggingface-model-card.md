@@ -54,7 +54,7 @@ MetaModel 是 **MoLA（Mixture of Layer/Active）** 架构的 V9 发布版本：
 
 ![MoA 两阶段专家路由](https://huggingface.co/Yauntyours/MetaModel/resolve/main/assets/MoA.svg)
 
-> `E²` 与 `(N!)^R` 是跨样本容量上界，不是参数量或单 token 容量；5.273× 只是 expert-pair 容量换算，不能用于显存、tok/param 或 Chinchilla 配比。200M-token scaling 支线对照中 total-matched Dense 的 CE 最低，但它匹配的是存储参数而非每 token 计算（active 为 MoLA 的 1.55–2.64×）；active-matched 下互有胜负。且支线使用 V8 前的单栈 MoLA，不是 V9 的 R 布局，容量优势需要 V9 架构上的更长预算验证。
+> `E²` 与 `(N!)^R` 是跨样本容量上界，不是参数量或单 token 容量；5.273× 只是 expert-pair 容量换算，不能用于显存、tok/param 或 Chinchilla 配比。200M-token scaling 支线对照中 total-matched Dense 的 CE 最低，但它匹配的是存储参数而非每 token 计算（active 为 MoLA 的 1.55–2.64×）；active-matched 下互有胜负。且支线使用 V8 及更早的单栈 MoLA，不是 V9 的 R 布局，容量优势需要 V9 架构上的更长预算验证。
 
 ## 权重文件
 
