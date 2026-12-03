@@ -82,6 +82,11 @@
 - **层路由**：在这批 200M token 短预算里，`MoLA full`（动态层序）不如 `static`，且更慢；默认 `top-2 / E=6 / hops=8` 与辅助损失在 100M 消融中均得到支持。
 - 完整表格、误差棒、消融与局限见 HuggingFace 数据集仓中的 `analysis/branch_report/REPORT.md`：<https://huggingface.co/datasets/Yauntyours/MetaModel-Experiments>
 
+```bash
+# 下载全部实验归档到 experiments/
+hf download Yauntyours/MetaModel-Experiments --repo-type dataset --local-dir experiments
+```
+
 ## 权重清单
 
 权重与 tokenizer 托管在 HuggingFace 模型仓（<https://huggingface.co/Yauntyours/MetaModel>），用 `SHA256SUMS` 校验；`MANIFEST.json` 记录配置、来源与指标。
