@@ -1,17 +1,68 @@
-# MetaModel：MoLA 全稀疏路由语言模型
+# MetaModel V9：MoLA 全稀疏路由语言模型
 
-**MetaModel** 是 [MoLA（Mixture of Layer/Active）](https://github.com/yauntyour/MoLA) 架构的 V9 发布版本。本仓库只包含**代码与文档**；模型权重、tokenizer 与实验数据托管在 HuggingFace：
+**MetaModel** 是 [MoLA（Mixture of Layer/Active）](https://github.com/yauntyour/MoLA) 架构的 V9 发布版本。MoLA 把 FFN 容量集中到专家库，再用稀疏路由按 token 取用：
+
+- **58,883,203 物理参数存储，16,473,600 decoder 矩阵参数/token 激活（28.0%）**；
+- **每层 64 条 up/down 专家对组合（E²=64），单 token 只执行 k²=4 条**；实测语料覆盖 58/64（91%），每 token 有效专家对 4.90；
+- **216 种层执行顺序（(3!)³）**，由 LayerRouter 按序列选择；每层仍执行一次，不减少计算；
+- **10B token** 中英代码数学 6 源静态混合（1 epoch），V9-Base 最佳验证 **BPB 1.1607 / CE 3.1359**（step 79,000）；
+- SFT 对话模型最佳验证 **CE 2.8480**（loss 2.9327，step 900）；附 60 项云端对照实验的原始 metrics。
+
+> 容量口径：`E²` 与 `(N!)^R` 是跨样本容量上界，不是参数量或单 token 容量；`310.48M 等效参数（5.273×）`只是专家对容量换算，不能用于显存、tok/param 或 Chinchilla 配比。详见下文「容量与稀疏特性」。
+
+本仓库只包含**代码与文档**；模型权重、tokenizer 与实验数据托管在 HuggingFace：
 
 - 模型权重 / tokenizer：<https://huggingface.co/Yauntyours/MetaModel>
 - 实验数据与原始指标：<https://huggingface.co/datasets/Yauntyours/MetaModel-Experiments>
 - 代码仓库：<https://github.com/yauntyour/MetaModel>
 
-- **58,883,203** 物理参数（D240 / L13 / E8 / K2），每 token 激活约 16.5M 参数；
-- **10B token** 中英代码数学 6 源静态混合（1 epoch），V9-Base 最佳验证 **BPB 1.1607**（val CE 3.1359，step 79,000）；
-- SFT 对话模型最佳验证 **CE 2.8480**（loss 2.9327，step 900）；
-- 附 60 项云端对照实验（S/M/L 三规模、200M token 预算）的原始 metrics 与分析报告。
-
 ![V9 预训练与 SFT 曲线](docs/figures/v9_pretrain_continue_loss.png)
+
+## 容量与稀疏特性
+
+### 存储 vs 激活
+
+| 指标 | 数值 | 说明 |
+| --- | ---: | --- |
+| 物理存储 `P_store` | 58,883,203 | 权重、优化器状态与显存 |
+| 每 token 激活 `P_active` | 16,473,600（**28.0%**） | 13 层 decoder 矩阵：注意力 + top-2 专家 + 共享 FFN |
+| 含 tied head 的激活 | 31,833,600（54.1%） | 输出投影按词表稠密计算 |
+| 专家存储 | 35,942,400（**61.0%**） | 容量集中在 FFN 专家库 |
+| 专家激活率 | **25.0%** | 每层每阶段 8 选 2 |
+
+MoA 的交换是「存 E 个专家，算 top-k 个」：up/down 独立路由，单层组合空间 64，而单 token 只执行 2 个 up + 2 个 down 投影。V9 把 61% 的物理参数放在专家里，decoder 矩阵激活率压到 28%；专家存储约为每 token 激活专家容量的 **4 倍**（top-2 / E=8）。这是 MoLA 在结构层面的稀疏容量优势，代价是路由开销与专家存储。
+
+### 组合容量与实测
+
+| 指标 | 数值 | 用途 |
+| --- | ---: | --- |
+| 专家对空间 `C_pair@space` | 64/层（`E²`） | 跨样本组合容量 |
+| 单 token 专家对 `C_pair@token` | 4（`k²`），实测 4.90 | 单次前向实际组合数 |
+| 语料级 pair 覆盖 | 58/64（**91%**） | 64 条组合中实际被使用的比例 |
+| 层序空间 `C_path` | 216（`(3!)³`） | 3 个 R 块各 3 层排列 |
+| Pair capacity 等效 | 310,480,003（5.273×） | 容量换算系数，**不是参数量** |
+
+![MoA 两阶段专家路由](assets/MoA.svg)
+
+在 16,384 个真实 token 上挂 hook 的实测（13 层平均）：
+
+- up/down 路由熵 **1.156 / 1.215 nats**（最大值 ln8 = 2.079）；
+- 有效专家数 **3.24 / 3.42（共 8）**，约 4 成专家承担主要质量；
+- 每 token 有效专家对 **4.90 / 64**，与 `k²=4` 同量级；
+- 最大单 pair 质量 **0.369**，单一组合可占 1/3 以上。
+
+这说明 MoLA 的容量优势主要在**跨样本的组合多样性**：64 条路径中 91% 被语料使用，但单 token 只付 4 条路径的计算；`E²` 不能当作「每 token 64 个专家」来理解。
+
+### 层序多样性
+
+![LayerRouter 序列级层序路由](assets/FSRM.svg)
+
+- 3 个 routed block，每块 3 层，排列空间 `3! = 6`，合计 **216 种层序**；
+- 路由按序列执行：同一序列内所有 token 共享一种层序；训练用 Gumbel-Softmax 采样，推理用 argmax；
+- 每层仍恰好执行一次，层路由**不减少计算**，增加的是顺序自适应与跨样本路径多样性；
+- V9 训练日志：`route_unique_fraction=1.0`、`dead=0`、位置频率偏差约 `0.045`、路径多样性 `0.94–0.98`，路由器在 9 个位置上保持均衡。
+
+> **边界**：在 60 项支线对照中（scaling 为 200M token），total-matched Dense 的最终 CE 最低（S/M/L：4.7893 / 4.3030 / 3.9868），MoLA static 臂为 5.0841 / 4.4578 / 4.0885。MoLA 的容量优势尚未在短预算下转化为质量胜势，需要更长预算验证；见数据仓报告。
 
 ## 发布内容
 
@@ -30,13 +81,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 布局 | `S + R[4] + S + R[4] + S + R[4] + S`（4 个 anchor，3 个 routed block） |
+| 布局 | `S + R[3] + S + R[3] + S + R[3] + S`（4 个 anchor，3 个 routed block，每块 3 层） |
 | 注意力 | anchor 层标准因果注意力；R 块内分块线性注意力（chunk 256） |
-| MoA | E=8 专家，up/down 两阶段 top-2 路由，SwiGLU，`H=480`，`moe_ratio=2` |
-| 层路由 | 序列级 Gumbel-Softmax 排列采样，每层恰好执行一次 |
+| MoA | E=8 专家，up/down 两阶段 top-2 路由，SwiGLU，`H=480`，64 条专家对/层 |
+| 层路由 | 序列级 Gumbel-Softmax 排列，216 种层序（(3!)³）；每层恰好执行一次 |
 | 词表 / 上下文 | 64,000（`tokenizer/yi64k`）/ 训练 2048 |
-| 物理参数 | 58,883,203（专家存储 35.94M，占 61.0%） |
-| 每 token 激活 | 16,473,600（13 层 × top-2 专家 + 共享 FFN + 注意力） |
+| 物理参数 | 58,883,203（专家存储 35.94M，占 61.0%；每 token 激活 16.47M，28.0%） |
+| 每 token 激活 | 16,473,600（decoder 矩阵，28.0%；含 tied head 31.83M，54.1%） |
 
 ### V9 10B 预训练
 

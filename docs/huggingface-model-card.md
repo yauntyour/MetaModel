@@ -16,7 +16,7 @@ tags:
 
 # MetaModel V9（MoLA）
 
-MetaModel 是 **MoLA（Mixture of Layer/Active）** 架构的 V9 发布版本：一个 58.9M 参数、在 10B token 中英代码数学混合语料上训练的 Decoder-only 语言模型。MoA 在 FFN 的 up/down 两个阶段做 token 级 top-k 稀疏激活，LayerRouter 以序列为单位学习 decoder 层的执行排列（每层仍执行一次，不是跳层）。
+MetaModel 是 **MoLA（Mixture of Layer/Active）** 架构的 V9 发布版本：**58,883,203 物理参数存储，16,473,600 decoder 矩阵参数/token 激活（28.0%）**。MoA 在 FFN 的 up/down 两个阶段做 token 级 top-2 稀疏激活，单层可组合 64 条专家对；LayerRouter 以序列为单位学习 216 种层执行顺序（每层仍执行一次，不是跳层）。模型在 10B token 中英代码数学混合语料上训练。
 
 - **代码与训练说明**：<https://github.com/yauntyour/MetaModel>
 - **实验数据与原始指标**：<https://huggingface.co/datasets/Yauntyours/MetaModel-Experiments>
@@ -28,13 +28,31 @@ MetaModel 是 **MoLA（Mixture of Layer/Active）** 架构的 V9 发布版本：
 
 | 项 | 值 |
 | --- | --- |
-| 布局 | `S + R[4] + S + R[4] + S + R[4] + S`（4 anchor，3 routed block） |
+| 布局 | `S + R[3] + S + R[3] + S + R[3] + S`（4 anchor，3 routed block，每块 3 层） |
 | d_model / heads / layers | 240 / 8 / 13 |
-| MoA | E=8，up/down 各 top-2，SwiGLU，`H=480`，`moe_ratio=2` |
-| 层路由 | 序列级 Gumbel-Softmax 排列（推理 argmax），每层执行一次 |
+| MoA | E=8，up/down 各 top-2，SwiGLU，`H=480`，64 条专家对/层 |
+| 层路由 | 序列级 Gumbel-Softmax 排列（推理 argmax），216 种层序，每层执行一次 |
 | 词表 / 上下文 | 64,000（`tokenizer/yi64k`）/ 训练 2048 |
-| 物理参数 | 58,883,203 |
-| 每 token 激活 | 16,473,600 |
+| 物理参数 | 58,883,203（专家存储 61.0%） |
+| 每 token 激活 | 16,473,600（decoder 矩阵，28.0%；含 tied head 31.83M，54.1%） |
+
+## 容量与稀疏特性
+
+| 指标 | 数值 |
+| --- | ---: |
+| 物理存储 `P_store` | 58,883,203 |
+| 每 token 激活 `P_active` | 16,473,600（28.0%） |
+| 含 tied head 的激活 | 31,833,600（54.1%） |
+| 专家存储 | 35,942,400（61.0%） |
+| 专家激活率 | 25.0%（top-2 / E=8） |
+| 专家对空间 | 64/层（`E²`），语料覆盖 58/64（91%） |
+| 单 token 专家对 | `k²=4`，实测 4.90 |
+| 层序空间 | 216（`(3!)³`） |
+| Pair capacity 等效 | 310,480,003（5.273×） |
+
+16,384 个真实 token 的实测（13 层平均）：up/down 路由熵 **1.156 / 1.215 nats**，有效专家 **3.24 / 3.42（共 8）**，每 token 有效专家对 **4.90 / 64**，最大单 pair 质量 **0.369**。
+
+> `E²` 与 `(N!)^R` 是跨样本容量上界，不是参数量或单 token 容量；5.273× 只是 expert-pair 容量换算，不能用于显存、tok/param 或 Chinchilla 配比。200M-token scaling 支线对照中 total-matched Dense 的 CE 仍最低，MoLA 的容量优势需要更长预算验证。
 
 ## 权重文件
 
