@@ -44,7 +44,7 @@ MetaModel 是 **MoLA（Mixture of Layer/Active）** 架构的 V9 发布版本：
 | `v9_sft_best.pt` | SFT 对话模型（推荐） | val CE **2.8480** / loss 2.9327 @ step 900 |
 | `v9_sft_final.pt` | SFT final-init 对照 | val CE 3.0831 / loss 3.1748 @ step 998 |
 
-SHA256 见 [`SHA256SUMS`](./SHA256SUMS)，完整配置与来源见 [`MANIFEST.json`](./MANIFEST.json)。
+SHA256 见 [`SHA256SUMS`](https://huggingface.co/Yauntyours/MetaModel/blob/main/SHA256SUMS)，完整配置与来源见 [`MANIFEST.json`](https://huggingface.co/Yauntyours/MetaModel/blob/main/MANIFEST.json)。
 
 ## 训练概况
 

@@ -13,7 +13,7 @@
 > **项目状态**：可训练的研究原型，不是生产推理框架。当前代码与早期设计稿有两处重要差异：
 >
 > 1. 层路由是**排列路由**：每个 `R` 块内每层恰好执行一次，不支持自环、重复访问或任意跳数；
-> 2. “等效参数”是容量估算，不是实际参数量；实际参数与 active compute 由 [`param_calculator.py`](./param_calculator.py) 计算。
+> 2. “等效参数”是容量估算，不是实际参数量；实际参数与 active compute 由 [`param_calculator.py`](../param_calculator.py) 计算。
 
 ## 目录
 
@@ -109,7 +109,7 @@ n_layers - anchor 数 必须能被 num_routed_blocks 整除
 
 因此 `n_layers=8, num_routed_blocks=2` 会报错（剩余 5 层无法均分），而 `n_layers=9, num_routed_blocks=2` 可以。
 
-![FSRM](./assets/FSRM.svg)
+![FSRM](../assets/FSRM.svg)
 
 > 上图为总体概念示意。当前实现已改为每个 `R` 块内每层恰好执行一次（排列），默认使用序列均值摘要；图中的自环、重复访问和 “4 hops” 属于早期设计。
 
@@ -185,7 +185,7 @@ d_scores = softmax(d_logits)
 - 每个专家只存储一份 up/down 投影，但 up 与 down 的组合可以形成 `E²` 条“专家对”路径；
 - 实际每个 token 只执行 up 阶段 top-k 个 up 投影，以及 down 阶段 top-k 个 down 投影。
 
-![MoA](./assets/MoA.svg)
+![MoA](../assets/MoA.svg)
 
 > 图中 `down_gate` 的初始化细节为早期示意；当前 `down_gate` 使用常规线性层初始化，并在 logits 上叠加 `up_logits` 残差。
 
