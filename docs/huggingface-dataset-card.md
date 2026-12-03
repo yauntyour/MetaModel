@@ -49,6 +49,7 @@ MetaModel V9（MoLA）的实验归档：预训练/SFT 的原始日志与指标�
 - 超过 50MB 的 metrics 以 `gzip -9` 保存为 `*.jsonl.gz`。
 - `val_loss = CE + aux`；`BPB = CE / ln(2) / bytes_per_token`，V9 验证集 `bytes_per_token=3.897951171875`。
 - 部分分析脚本中的路径仍指向原训练主机，运行前请调整。
+- `branch_report` 的 60 个 run 使用 **V8 及更早的单栈 MoLA**（无 anchor/R 块/线性注意力）与独立的 Dense/MoE 对照，不是 V9 的 `S + R[3] + ...` 架构；只能作机制方向与量级参考。`total-matched` 只匹配存储参数，不匹配每 token 计算，计算对齐请用 `active-matched`。
 - 权重文件不在此仓库，见模型仓库：<https://huggingface.co/Yauntyours/MetaModel>。
 
 ## 许可与归属

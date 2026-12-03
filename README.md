@@ -62,7 +62,7 @@ MoA 的交换是「存 E 个专家，算 top-k 个」：up/down 独立路由，�
 - 每层仍恰好执行一次，层路由**不减少计算**，增加的是顺序自适应与跨样本路径多样性；
 - V9 训练日志：`route_unique_fraction=1.0`、`dead=0`、位置频率偏差约 `0.045`、路径多样性 `0.94–0.98`，路由器在 9 个位置上保持均衡。
 
-> **边界**：在 60 项支线对照中（scaling 为 200M token），total-matched Dense 的最终 CE 最低（S/M/L：4.7893 / 4.3030 / 3.9868），MoLA static 臂为 5.0841 / 4.4578 / 4.0885。MoLA 的容量优势尚未在短预算下转化为质量胜势，需要更长预算验证；见数据仓报告。
+> **边界**：支线对照使用的是 **V8 及更早的单栈 MoLA**，不是 V9 的 R 布局。60 项结果中 total-matched Dense 的最终 CE 最低（S/M/L：4.7893 / 4.3030 / 3.9868），但它匹配的是**存储参数**而非每 token 计算（active 为 MoLA static 的 1.55–2.64×）；`active-matched` 下互有胜负。MoLA 的容量优势尚未在短预算下转化为稳定质量胜势，需要 V9 架构上的更长预算验证；详见下文「支线对照实验」。
 
 ## 发布内容
 
@@ -126,11 +126,43 @@ MoA 的交换是「存 E 个专家，算 top-k 个」：up/down 独立路由，�
 | M | 4.4578 | 4.6000 | **4.3030** | 4.3767 | 4.4267 |
 | L | 4.0885 | 4.3417 | **3.9868** | 4.0870 | 4.1141 |
 
+#### 怎么读这张表：total-matched ≠ compute-matched
+
+`total-matched` 只匹配**存储参数**，不匹配每 token 激活计算。S/M/L 下 Dense total-matched 的 active 参数为 **13.37M / 54.26M / 152.04M**，是 MoLA static（8.65M / 25.95M / 57.67M）的 **1.55× / 2.09× / 2.64×**。它 CE 更低，同时混合了“架构差异”和“每 token 计算更多”两个因素，不能单独归因于架构。
+
+按每 token 计算对齐的 `active-matched` 对照：
+
+| 规模 | active 参数 | MoLA static | Dense active-matched | MoE active-matched |
+| --- | ---: | ---: | ---: | ---: |
+| S | ≈8.65M | 5.0841 | **4.9026** | 5.0436 |
+| M | ≈25.95M | 4.4578 | 4.3975 | **4.3767** |
+| L | ≈57.67M | **4.0885** | 4.1530 | 4.0870 |
+
+- 计算匹配下并非 Dense 全胜：S/M 上 Dense active 更好，L 上 MoLA static 更好。
+- MoE active 在 S/M 优于 static、L 基本持平；但这是靠更多总参数换来的（S/M/L 总参数 +7.9% / +17.9% / +25.5%）。
+- `active-matched` 只对齐激活，不约束存储：Dense active 的总参数更少（25.04M / 50.53M / 90.45M），MoE active 的总参数更多（32.12M / 93.02M / 232.05M）。
+- 因此 `total-matched Dense CE 最低` 更准确的解读是：**同等存储预算下，把参数花在稠密激活上更划算**；它不能单独证明 MoLA 机制更差，也不能证明 active-matched 下 MoLA 更好。
+
+#### 与 V9 架构的差异（重要）
+
+支线 suite 的 MoLA 臂是 **V8 及更早的单栈架构**，不是当前 V9 的 `R` 层蛋糕；MoE / Dense 臂则是另外的对照架构。两者的关键差异：
+
+| 项 | 支线（S/M/L） | V9 发布模型 |
+| --- | --- | --- |
+| 模型栈 | 单栈 `n_layers=6/8/10`，**无 anchor、无 R 块** | `S + R[3] + S + R[3] + S + R[3] + S`（4 anchor、3 个 R 块） |
+| 层路由 | `layer_hops = n_layers`，static / full 两臂 | R 块内 3 层排列，216 种层序 |
+| 注意力 | 标准因果注意力 | anchor 标准注意力 + R 块内分块线性注意力（chunk 256） |
+| 序列长度 | 8192 | 2048 |
+| 训练数据 | 200M token，`mix_bil3b`（3.2B） | 10B token，`mix_v9` 六源 |
+| 规模 | d256/384/512，E4/6/8 | d240，L13，E8 |
+
+所以支线结果只能作为**机制方向与量级参考**，不是 V9 的受控消融；不能把这里的 CE 排名或 active-matched 胜负直接外推到 V9。V9 与支线的差异同时混合了架构、数据、序列长度、规模与训练预算多个变量。若要验证 V9 的容量假设，需要在 V9 架构上做同数据、同 checkpoint、多预算的缩放实验。
+
 主要结论：
 
-- **质量**：total-matched Dense 在三个规模、两个种子上都是最低 CE，是当前最强基线。
+- **质量**：在存储匹配口径下，total-matched Dense 三个规模均最低；但计算匹配下是互有胜负（见上表）。
 - **吞吐**：经典 top-k MoE 比 MoLA static 快 **1.28–1.65×**，但质量优势只在 M 规模稳定。
-- **层路由**：在这批 200M token 短预算里，`MoLA full`（动态层序）不如 `static`，且更慢；默认 `top-2 / E=6 / hops=8` 与辅助损失在 100M 消融中均得到支持。
+- **层路由**：在这批 200M token 短预算里，旧版 `MoLA full`（动态层序）不如 `static`，且更慢；该结论**不能直接套到 V9 的 R 块排列路由**。
 - 完整表格、误差棒、消融与局限见 HuggingFace 数据集仓中的 `analysis/branch_report/REPORT.md`：<https://huggingface.co/datasets/Yauntyours/MetaModel-Experiments>
 
 ```bash
