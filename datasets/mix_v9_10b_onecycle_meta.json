@@ -1,0 +1,24 @@
+{
+  "format": "v9-bpb-10b-onecycle",
+  "tokenizer": "/home/kxqandccx/yauntyours/MetaModel/v9/tokenizer/yi64k/tokenizer.json",
+  "vocab_size": 64000,
+  "dtype": "int32",
+  "bins": {
+    "train": "../mix_v9_code_math_heavy_train.bin",
+    "val": "../mix_v9_code_math_heavy_val.bin"
+  },
+  "splits": {
+    "train": {
+      "tokens": 10000000000
+    },
+    "val": {
+      "tokens": 100000000
+    }
+  },
+  "bytes_per_token": {
+    "train": 0.0,
+    "val": 3.897951171875
+  },
+  "source": "mix_v9_code_math_heavy",
+  "purpose": "10B-token OneCycleLR continuation from the 1B D240 N13 checkpoint"
+}

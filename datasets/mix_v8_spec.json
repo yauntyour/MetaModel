@@ -1,0 +1,84 @@
+{
+  "sources": [
+    {
+      "name": "en_fineweb_edu_v8",
+      "kind": "text",
+      "column": "text",
+      "min_chars": 200,
+      "max_tokens": 1600000000,
+      "files": [
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/en_003.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/en_004.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/en_005.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/en_006.parquet"
+      ]
+    },
+    {
+      "name": "zh_fineweb_edu_v8",
+      "kind": "text",
+      "column": "text",
+      "min_chars": 200,
+      "max_tokens": 1400000000,
+      "files": [
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/zh_00000.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/zh_00001.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/zh_00002.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/zh_00003.parquet"
+      ]
+    },
+    {
+      "name": "math_finemath_4plus",
+      "kind": "text",
+      "column": "text",
+      "min_chars": 50,
+      "max_tokens": 700000000,
+      "files": [
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/math_00000.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/math_00001.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/math_00002.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/math_00003.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/math_00004.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/math_00005.parquet"
+      ]
+    },
+    {
+      "name": "cosmopedia_v2",
+      "kind": "text",
+      "column": "text",
+      "min_chars": 200,
+      "max_tokens": 300000000,
+      "files": [
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/cosmo_00000.parquet"
+      ]
+    },
+    {
+      "name": "zhwiki_v8",
+      "kind": "wiki",
+      "columns": [
+        "title",
+        "text"
+      ],
+      "min_chars": 200,
+      "max_tokens": 600000000,
+      "files": [
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/zhwiki.parquet"
+      ]
+    },
+    {
+      "name": "code_github_v8",
+      "kind": "code",
+      "columns": [
+        "code",
+        "language"
+      ],
+      "min_chars": 50,
+      "max_tokens": 500000000,
+      "files": [
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/gh_00000.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/gh_00001.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/gh_00002.parquet",
+        "/home/kxqandccx/yauntyours/MetaModel/v8data/raw/gh_00003.parquet"
+      ]
+    }
+  ]
+}

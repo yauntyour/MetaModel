@@ -1,0 +1,46 @@
+{
+  "presets": {
+    "smoke": {
+      "tokenizer": "tokenizer/Qwen",
+      "vocab_size": 248066,
+      "eos_id": 248044,
+      "chars_per_token": 1.452927,
+      "docs": {
+        "train": 1470,
+        "val": 30
+      },
+      "bins": {
+        "train": "smoke_train.bin",
+        "val": "smoke_val.bin"
+      }
+    },
+    "zhwiki_qwen": {
+      "tokenizer": "tokenizer/Qwen",
+      "vocab_size": 248066,
+      "eos_id": 248044,
+      "chars_per_token": 1.429456,
+      "docs": {
+        "train": 98000,
+        "val": 2000
+      },
+      "bins": {
+        "train": "zhwiki_qwen_train.bin",
+        "val": "zhwiki_qwen_val.bin"
+      }
+    },
+    "zhwiki_mini": {
+      "tokenizer": "tokenizer/Minimind",
+      "vocab_size": 6400,
+      "eos_id": 0,
+      "chars_per_token": 0.890208,
+      "docs": {
+        "train": 17640,
+        "val": 360
+      },
+      "bins": {
+        "train": "zhwiki_mini_train.bin",
+        "val": "zhwiki_mini_val.bin"
+      }
+    }
+  }
+}

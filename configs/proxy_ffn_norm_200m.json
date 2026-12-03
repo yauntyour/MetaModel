@@ -1,0 +1,11 @@
+{
+  "force": true,
+  "script": "train.py",
+  "python": "/home/kxqandccx/yauntyours/MetaModel/v9/tcd_python_rank.sh",
+  "cwd": "/home/kxqandccx/yauntyours/MetaModel/v9",
+  "out": "checkpoints/proxy_ffn_norm_200m",
+  "gpus": "5",
+  "launcher": "ddp",
+  "master_port": "29752",
+  "args": "--meta /app/v9/corpora/v9_10b_onecycle/meta.json --init /app/v9/checkpoints/v9_bpb_d240_n13_10b_onecycle_best.pt --resume none --d_model 240 --n_heads 8 --n_layers 13 --n_experts 8 --top_k 2 --moe_ratio 2 --seq_len 2048 --max_seq_len 2048 --batch 8 --grad_accum 2 --steps 6104 --epoch_sampler --lr_schedule cosine --warmup 100 --lr 1e-4 --min_lr 1e-5 --clip 0.5 --router_lr_scale 0.02 --router_freeze_steps 200 --ademamix_alpha 4 --ademamix_beta3 0.999 --ademamix_alpha_warmup 500 --ademamix_beta3_warmup 500 --eval_every 500 --eval_batches 128 --num_routed_blocks 3 --layer_balance 0.05 --layer_history_decay 0.9 --linear_attention_chunk_size 256 --device cuda --dtype bf16 --log_every 100 --probe_grad_every 250 --final_norm --final_norm_init 75 --seed 2029 --out /app/v9/checkpoints/proxy_ffn_norm_200m"
+}

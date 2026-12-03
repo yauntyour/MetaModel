@@ -1,0 +1,124 @@
+{
+    "dtype": "int32",
+    "bos_eos_mapping": {
+        "<bos>": "<|im_start|>",
+        "<eos>": "<|im_end|>",
+        "doc_sep": "<|endoftext|>"
+    },
+    "presets": {
+        "mix_bil3b": {
+            "format": "mix",
+            "source": "datasets/mix_bil3b.json",
+            "masked": false,
+            "sources": [
+                {
+                    "name": "zh_fineweb_edu_v2",
+                    "path": [
+                        "D:\\models\\datasets\\fineweb-zh\\00000.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\zh\\00001.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\zh\\00002.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\zh\\00003.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\zh\\00004.parquet"
+                    ],
+                    "docs": 1231000,
+                    "tokens": 1486493365,
+                    "weight": 0.45,
+                    "quota_tokens": 1350000000,
+                    "quota_docs": 1231000,
+                    "shortfall": 0,
+                    "train_start": 0,
+                    "train_end": 1471673692,
+                    "val_start": 0,
+                    "val_end": 14819673
+                },
+                {
+                    "name": "en_fineweb_edu",
+                    "path": [
+                        "D:\\models\\datasets\\mix_bil3b_src\\en\\000_00000.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\en\\000_00001.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\en\\000_00002.parquet"
+                    ],
+                    "docs": 1102000,
+                    "tokens": 1256239053,
+                    "weight": 0.4,
+                    "quota_tokens": 1200000000,
+                    "quota_docs": 1102000,
+                    "shortfall": 0,
+                    "train_start": 1471673692,
+                    "train_end": 2715359509,
+                    "val_start": 14819673,
+                    "val_end": 27372909
+                },
+                {
+                    "name": "code_github_clean",
+                    "path": [
+                        "D:\\models\\datasets\\code-math\\code_py.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\code\\00001.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\code\\00002.parquet"
+                    ],
+                    "docs": 127000,
+                    "tokens": 368416885,
+                    "weight": 0.1,
+                    "quota_tokens": 300000000,
+                    "quota_docs": 127000,
+                    "shortfall": 0,
+                    "train_start": 2715359509,
+                    "train_end": 3080709948,
+                    "val_start": 27372909,
+                    "val_end": 30439355
+                },
+                {
+                    "name": "math_numina_cot",
+                    "path": [
+                        "D:\\models\\datasets\\code-math\\math_cot.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\math\\00001.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\math\\00002.parquet",
+                        "D:\\models\\datasets\\mix_bil3b_src\\math\\00003.parquet"
+                    ],
+                    "docs": 284000,
+                    "tokens": 157653100,
+                    "weight": 0.05,
+                    "quota_tokens": 150000000,
+                    "quota_docs": 284000,
+                    "shortfall": 0,
+                    "train_start": 3080709948,
+                    "train_end": 3236787718,
+                    "val_start": 30439355,
+                    "val_end": 32014685
+                }
+            ],
+            "splits": {
+                "train": {
+                    "samples": 2716560,
+                    "tokens": 3236787718,
+                    "tokens_per_sample_mean": 1191.5
+                },
+                "val": {
+                    "samples": 27440,
+                    "tokens": 32014685,
+                    "tokens_per_sample_mean": 1166.7
+                }
+            },
+            "all": {
+                "samples": 2744000,
+                "tokens": 3268802403,
+                "tokens_per_sample_mean": 1191.3,
+                "tokens_per_sample_p50": 723,
+                "tokens_per_sample_p99": 8175,
+                "tokens_per_sample_max": 754147
+            },
+            "elapsed_s": 1292.8,
+            "tokenizer": "tokenizer/yi64k",
+            "vocab_size": 64000,
+            "special_ids": {
+                "<|endoftext|>": 2,
+                "<|im_start|>": 6,
+                "<|im_end|>": 7
+            },
+            "bins": {
+                "train": "mix_bil3b_train.bin",
+                "val": "mix_bil3b_val.bin"
+            }
+        }
+    }
+}

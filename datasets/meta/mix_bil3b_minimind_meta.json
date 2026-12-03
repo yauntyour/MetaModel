@@ -1,0 +1,83 @@
+{
+  "format": "reencoded-subset",
+  "source_meta": "datasets\\cache\\mix_bil3b_mini_meta.json",
+  "source_tokenizer": "tokenizer/Qwen",
+  "tokenizer": "tokenizer/Minimind",
+  "vocab_size": 6400,
+  "bins": {
+    "train": "mix_bil3b_minimind_train.bin",
+    "val": "mix_bil3b_minimind_val.bin"
+  },
+  "splits": {
+    "train": {
+      "tokens": 90520796,
+      "chars": 196515347,
+      "src_tokens": 59768832,
+      "sources": [
+        {
+          "name": "zh_fineweb_edu_v2",
+          "chunks": 25,
+          "src_tokens": 26214400,
+          "tokens": 38032239,
+          "chars": 47539770
+        },
+        {
+          "name": "en_fineweb_edu",
+          "chunks": 23,
+          "src_tokens": 24117248,
+          "tokens": 38338148,
+          "chars": 118873048
+        },
+        {
+          "name": "code_github_clean",
+          "chunks": 6,
+          "src_tokens": 6291456,
+          "tokens": 10620959,
+          "chars": 21460318
+        },
+        {
+          "name": "math_numina_cot",
+          "chunks": 3,
+          "src_tokens": 3145728,
+          "tokens": 3529450,
+          "chars": 8642211
+        }
+      ]
+    },
+    "val": {
+      "tokens": 5925574,
+      "chars": 12639267,
+      "src_tokens": 3932160,
+      "sources": [
+        {
+          "name": "zh_fineweb_edu_v2",
+          "chunks": 7,
+          "src_tokens": 1835008,
+          "tokens": 2672081,
+          "chars": 3144327
+        },
+        {
+          "name": "en_fineweb_edu",
+          "chunks": 6,
+          "src_tokens": 1572864,
+          "tokens": 2515998,
+          "chars": 7806197
+        },
+        {
+          "name": "code_github_clean",
+          "chunks": 1,
+          "src_tokens": 262144,
+          "tokens": 441402,
+          "chars": 956894
+        },
+        {
+          "name": "math_numina_cot",
+          "chunks": 1,
+          "src_tokens": 262144,
+          "tokens": 296093,
+          "chars": 731849
+        }
+      ]
+    }
+  }
+}

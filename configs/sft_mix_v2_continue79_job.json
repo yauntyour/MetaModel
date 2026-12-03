@@ -1,0 +1,15 @@
+{
+  "project_id": "metamodel-v9",
+  "type": "train",
+  "title": "V9-SFT-mix-v2 from continue79 best",
+  "params": {
+    "force": false,
+    "script": "train_sft.py",
+    "python": "/home/kxqandccx/yauntyours/MetaModel/v9/tcd_python_rank.sh",
+    "cwd": "/home/kxqandccx/yauntyours/MetaModel/v9",
+    "out": "checkpoints/v9_sft_mix_v2_continue79/v9_sft_mix_v2_continue79",
+    "gpus": "__GPUS__",
+    "launcher": "python",
+    "args": "--init /app/v9/checkpoints/v9_continue79_z2e6_2gpu_best.pt --train_cache /app/v9/datasets/sft_mix_v2_train.npz --val_cache /app/v9/datasets/sft_mix_v2_val.npz --seq_len 1024 --batch 8 --grad_accum 4 --epochs 2 --lr 1e-5 --min_lr 1e-6 --warmup 50 --eval_every 100 --device cuda --dtype bf16 --log_every 40 --out /app/v9/checkpoints/v9_sft_mix_v2_continue79/v9_sft_mix_v2_continue79"
+  }
+}

@@ -1,0 +1,217 @@
+# MetaModel：MoLA 全稀疏路由语言模型
+
+**MetaModel** 是 [MoLA（Mixture of Layer/Active）](https://github.com/yauntyour/MoLA) 架构的 V9 发布版本。本仓库只包含**代码与文档**；模型权重、tokenizer 与实验数据托管在 HuggingFace：
+
+- 模型权重 / tokenizer：<https://huggingface.co/Yauntyours/MetaModel>
+- 实验数据与原始指标：<https://huggingface.co/datasets/Yauntyours/MetaModel-Experiments>
+- 代码仓库：<https://github.com/yauntyour/MetaModel>
+
+- **58,883,203** 物理参数（D240 / L13 / E8 / K2），每 token 激活约 16.5M 参数；
+- **10B token** 中英代码数学 6 源静态混合（1 epoch），V9-Base 最佳验证 **BPB 1.1607**（val CE 3.1359，step 79,000）；
+- SFT 对话模型最佳验证 **CE 2.8480**（loss 2.9327，step 900）；
+- 附 60 项云端对照实验（S/M/L 三规模、200M token 预算）的原始 metrics 与分析报告。
+
+![V9 预训练与 SFT 曲线](docs/figures/v9_pretrain_continue_loss.png)
+
+## 发布内容
+
+| 目录 | 内容 |
+| --- | --- |
+| 根目录 | `model.py`（MoA + LayerRouter）、`train.py`、`train_sft.py`、`run.py`、`chat.py`、`sft_data.py`、`param_calculator.py` |
+| [`configs/`](configs/) | V9 主运行、续训、稳定性代理实验与 SFT 的作业配置 |
+| [`datasets/`](datasets/) | 语料构建脚本、6 源混合 spec、manifest（token 二进制不分发） |
+| [`docs/`](docs/) | 完整架构文档、HF 模型卡/数据集卡、checkpoint 谱系 |
+| HuggingFace 模型仓 | 4 个发布权重 + 3 套 tokenizer + `MANIFEST.json` / `SHA256SUMS`，下载到本地 `weights/`、`tokenizer/` |
+| HuggingFace 数据集仓 | `archives/`、`analysis/` 等实验日志、指标、报告与曲线 |
+
+## 模型与训练
+
+### V9-Base 配置
+
+| 项 | 值 |
+| --- | --- |
+| 布局 | `S + R[4] + S + R[4] + S + R[4] + S`（4 个 anchor，3 个 routed block） |
+| 注意力 | anchor 层标准因果注意力；R 块内分块线性注意力（chunk 256） |
+| MoA | E=8 专家，up/down 两阶段 top-2 路由，SwiGLU，`H=480`，`moe_ratio=2` |
+| 层路由 | 序列级 Gumbel-Softmax 排列采样，每层恰好执行一次 |
+| 词表 / 上下文 | 64,000（`tokenizer/yi64k`）/ 训练 2048 |
+| 物理参数 | 58,883,203（专家存储 35.94M，占 61.0%） |
+| 每 token 激活 | 16,473,600（13 层 × top-2 专家 + 共享 FFN + 注意力） |
+
+### V9 10B 预训练
+
+主运行从 1B checkpoint 初始化，3×L20，98,304 tok/step（3 × 8 × 2 × 2048），OneCycle 3e-4 → 3e-6，AdEMAMix `alpha=4`，seq 2048，`z_loss=0`。
+
+| 检查点 | step | 累计 token | val loss | val CE | BPB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **`v9_base_best_79k.pt`（发布）** | 79,000 | 7.766B | **3.1823** | **3.1359** | **1.1607** |
+| 98k（未发布） | 98,000 | 9.634B | 3.6239 | 3.5814 | 1.3256 |
+| **`v9_base_final_10b.pt`（续训后最终）** | +34,089 | 10.000B | 3.2637 | 3.2190 | 1.1914 |
+
+- 主运行在 98,052 步被手动停止（stop file），此后指标单调变差；最佳点固定在 79k。
+- 为补齐 10B，从 79k best 以余弦 5.65e-5 → 3e-6、`z_loss=2e-6` 续训 34,089 步（2×L20，65,536 tok/step）。续训段最佳 CE 3.1727 / BPB 1.1743 出现在 step 2,000（该 best 权重未归档），最终点仍低于 79k best。
+- 79k 时约 132 token/物理参数、471 token/激活参数；跑满 10B 为 170 / 607。
+
+### SFT 对话模型
+
+`train_sft.py`：assistant-only label、`<|im_start|>/<|im_end|>` 模板，seq 1024、batch 8、grad_accum 4、2 epochs（998 步）、lr 1e-5 → 1e-6。`sft_mix_v2` 含 116,284 训练对话（16.33M token）与 1,700 验证对话（261,473 token）。
+
+| 权重 | 初始化 | 最佳 val CE | val loss | step |
+| --- | --- | ---: | ---: | ---: |
+| **`v9_sft_best.pt`（发布）** | 续训 best（≈79k base） | **2.8480** | 2.9327 | 900 |
+| `v9_sft_final.pt`（对照） | 10B final | 3.0831 | 3.1748 | 998 |
+
+- best-init 的 SFT 与更早 `v9_sft_mix_v2_79k` 结果完全一致（2.8480），说明续训 best 权重对 SFT 的行为≈原 79k base。
+- final-init 明显更差（+0.235 CE），证明退化来自预训练最终权重而非 SFT 配方。
+- 诚实说明：59M 参数 + 64k 词表（ embedding 占 26%）下，SFT 仍属欠拟合（train CE 2.79 / val CE 2.85）；对话可识别格式，但能力有限，常见复读。
+
+### 支线对照实验（60 runs）
+
+2026-11 在单张 L20 上完成 60 项正式对照：333,616 步 / 10.932B tokens / 48.78 GPU 小时；S/M/L 三规模各 200M token、2 seeds。各 arm 最终验证 CE（越低越好）：
+
+| 规模 | MoLA static | MoLA full | Dense total-matched | MoE active-matched | MoE total-matched |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S | 5.0841 | 5.2885 | **4.7893** | 5.0436 | 5.1477 |
+| M | 4.4578 | 4.6000 | **4.3030** | 4.3767 | 4.4267 |
+| L | 4.0885 | 4.3417 | **3.9868** | 4.0870 | 4.1141 |
+
+主要结论：
+
+- **质量**：total-matched Dense 在三个规模、两个种子上都是最低 CE，是当前最强基线。
+- **吞吐**：经典 top-k MoE 比 MoLA static 快 **1.28–1.65×**，但质量优势只在 M 规模稳定。
+- **层路由**：在这批 200M token 短预算里，`MoLA full`（动态层序）不如 `static`，且更慢；默认 `top-2 / E=6 / hops=8` 与辅助损失在 100M 消融中均得到支持。
+- 完整表格、误差棒、消融与局限见 HuggingFace 数据集仓中的 `analysis/branch_report/REPORT.md`：<https://huggingface.co/datasets/Yauntyours/MetaModel-Experiments>
+
+## 权重清单
+
+权重与 tokenizer 托管在 HuggingFace 模型仓（<https://huggingface.co/Yauntyours/MetaModel>），用 `SHA256SUMS` 校验；`MANIFEST.json` 记录配置、来源与指标。
+
+| 文件 | 用途 | 关键指标 | SHA256（前 16 位） |
+| --- | --- | --- | --- |
+| `v9_base_best_79k.pt` | 预训练基座最佳点 | CE 3.1359 / BPB 1.1607 | `7c122f2923295b30` |
+| `v9_base_final_10b.pt` | 预训练 10B 最终 | CE 3.2190 / BPB 1.1914 | `e05afb574295e42b` |
+| `v9_sft_best.pt` | SFT 对话（推荐） | CE 2.8480 | `132565544713a9d9` |
+| `v9_sft_final.pt` | SFT final-init 对照 | CE 3.0831 | `db6ce78d6c0d0b6b` |
+
+```bash
+cd weights && sha256sum -c SHA256SUMS
+```
+
+## 快速开始
+
+### 环境与下载
+
+```bash
+pip install torch numpy tokenizers
+
+# 下载发布权重与清单到 weights/
+hf download Yauntyours/MetaModel --include "*.pt" "MANIFEST.json" "SHA256SUMS" --local-dir weights
+
+# 下载 tokenizer
+hf download Yauntyours/MetaModel --include "tokenizer/*" --local-dir .
+```
+
+Python 3.9+（开发环境 3.12）；CUDA 训练推荐，CPU 可运行但慢。
+
+### 推理
+
+```bash
+# 预训练基座续写
+python run.py --ckpt weights/v9_base_best_79k.pt \
+  --tokenizer tokenizer/yi64k \
+  --prompt "人工智能是" --temperature 0.8 --max_new_tokens 64
+
+# SFT 多轮对话
+python chat.py --model weights/v9_sft_best.pt \
+  --tokenizer tokenizer/yi64k/tokenizer.json
+```
+
+`chat.py` 硬编码特殊 token：`<|im_start|>=6`、`<|im_end|>=7`、`<|endoftext|>=2`，只适用于 `yi64k`。脚本内的默认 checkpoint 路径指向旧归档，请始终显式传 `--ckpt/--model`。
+
+### 训练
+
+```bash
+# 预训练（需先准备语料 bin 与 manifest，见 datasets/README.md）
+python train.py --meta datasets/mix_v9_10b_onecycle_meta.json \
+  --d_model 240 --n_heads 8 --n_layers 13 --n_experts 8 --top_k 2 --moe_ratio 2 \
+  --num_routed_blocks 3 --seq_len 2048 --batch 8 --grad_accum 2 \
+  --lr_schedule onecycle --warmup 0 --lr 3e-4 --min_lr 3e-6 --clip 0.5 \
+  --out checkpoints/v9_10b
+
+# SFT（需先准备 sft_mix_v2 的 npz 缓存）
+python train_sft.py --init weights/v9_base_best_79k.pt \
+  --train_cache datasets/sft_mix_v2_train.npz \
+  --val_cache datasets/sft_mix_v2_val.npz \
+  --seq_len 1024 --batch 8 --grad_accum 4 --epochs 2 \
+  --lr 1e-5 --min_lr 1e-6 --warmup 50
+```
+
+多卡用 `torchrun --nproc_per_node=N train.py ...`。完整 CLI 与 checkpoint/resume 语义见 [`docs/architecture.md`](docs/architecture.md)。
+
+### 参数核算
+
+```bash
+python param_calculator.py --ckpt weights/v9_sft_best.pt
+```
+
+会同时给出物理参数、每 token 激活、专家存储与等效容量，并与公式路径交叉校验。
+
+## 架构摘要
+
+```text
+Token IDs → Tied Embedding → S0 → R[1,2,3] → S4 → R[5,6,7] → S8 → R[9,10,11] → S12 → Tied Head
+```
+
+- **MoA**：up/down 两阶段独立 top-k 路由；down logits 叠加 up logits 残差；`E` 个专家存储可组合出 `E²` 条专家对路径。
+- **LayerRouter**：逐序列读取隐状态摘要，为每个 `R` 块学习 N 层的排列；训练用 Gumbel-Softmax straight-through，推理用 argmax；每层仍执行一次（不是跳层）。
+- **损失**：`CE + Σ MoA balance + λ_layer · layer balance`（历史频率 EMA）。
+- **容量口径**：`E²` / `(N!)^R` 是跨样本容量上界，不是参数量或单 token 容量；实测 V9 每 token 有效专家对 4.90/64（≈`k²`）。详见架构文档的「实测修正」。
+
+完整推导、CLI 与实现细节见 [`docs/architecture.md`](docs/architecture.md)；示意图见 [`assets/MoA.svg`](assets/MoA.svg)、[`assets/FSRM.svg`](assets/FSRM.svg)。
+
+## 目录结构
+
+```text
+MetaModel/
+├── model.py                 # MetaModel / MoA / LayerRouter / 注意力
+├── train.py                 # 预训练入口（DDP、AdEMAMix、checkpoint）
+├── train_sft.py             # assistant-only SFT 入口
+├── run.py                   # 单轮续写
+├── chat.py                  # 多轮对话
+├── sft_data.py              # SFT 编码与缓存
+├── param_calculator.py      # 物理/激活/等效容量
+├── assets/                  # 架构 SVG
+├── configs/                 # 作业配置与实验脚本
+├── datasets/                # 语料构建、spec、manifest、SFT 工具
+├── tokenizer/               # 从 HF 下载（不入 git）：yi64k / Qwen / Minimind
+├── weights/                 # 从 HF 下载（不入 git）：4 个权重 + MANIFEST + SHA256SUMS
+├── analysis/                # HF 数据集仓：报告、指标、曲线、容量与路由分析
+├── archives/                # HF 数据集仓：训练日志与指标归档
+└── docs/                    # 架构文档、HF 模型卡、checkpoint 谱系
+```
+
+## 指标口径
+
+- 预训练验证：`mix_v9_code_math_heavy_val.bin`（100M tokens），固定窗口、`eval_batches=128`。
+- `val_loss = CE + aux`；`BPB = CE / ln(2) / bytes_per_token`，V9 验证集 `bytes_per_token=3.897951171875`（UTF-8 口径）。
+- 支线报告使用最终验证 CE（不是历史最佳值），两 seeds；与 V9 主线的 BPB 不可直接跨语料比较。
+
+## 已知限制
+
+- **不是跳层模型**：层路由只决定顺序，每个样本仍执行全部 13 层。
+- **没有 KV cache**：`run.py` / `chat.py` 每生成一个 token 重算整个上下文。
+- **生成质量有限**：预训练基座会复读；SFT 欠拟合，适合架构研究而非生产对话。
+- **大文件不在 GitHub**：权重、tokenizer 与实验归档托管在 HuggingFace；本仓库只保留代码、文档、配置与数据构建脚本。
+- **数据不分发**：token 二进制约 14GB，需按 `datasets/` 脚本重建；manifest 中的 bin 路径对应云端目录，本地使用需调整。
+- **代码未附 LICENSE**：复用前请先确认授权。
+- **`E²` / `(N!)^R` 不是参数量**：不要用于 tok/param、显存或 Chinchilla 配比换算。
+
+## 数据来源
+
+V9 语料来自以下公开数据集（许可遵循上游）：FineWeb-Edu、opencsg/chinese-fineweb-edu-v2、FineMath-4plus、codeparrot/github-code、SmolLM Cosmopedia v2、中文维基。混合比例与筛选规则见 [`datasets/mix_v9_spec.json`](datasets/mix_v9_spec.json)。
+
+## 与 MoLA 仓库的关系
+
+- [MoLA](https://github.com/yauntyour/MoLA) 是最初的架构代码仓库；
+- 本仓库代码取自 Model-Design 的 V9 研究分支（新增 `final_ffn` / `freeze_final_ffn` 等稳定性选项），并把 MoLA README 合并为 [`docs/architecture.md`](docs/architecture.md)；
+- 本仓库只发布代码；权重与 tokenizer 在 <https://huggingface.co/Yauntyours/MetaModel>，实验数据在 <https://huggingface.co/datasets/Yauntyours/MetaModel-Experiments>。

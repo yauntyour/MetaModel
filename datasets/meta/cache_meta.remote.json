@@ -1,0 +1,312 @@
+{
+  "dtype": "int32",
+  "bos_eos_mapping": {
+    "<bos>": "<|im_start|>",
+    "<eos>": "<|im_end|>",
+    "doc_sep": "<|endoftext|>"
+  },
+  "presets": {
+    "zhwiki": {
+      "format": "text",
+      "source": "D:\\models\\datasets\\zhwiki-20260901\\parquet\\zhwiki-20260901.parquet",
+      "masked": false,
+      "splits": {
+        "train": {
+          "samples": 669222,
+          "tokens": 851097194,
+          "tokens_per_sample_mean": 1271.8,
+          "tokens_per_sample_max": 223526
+        },
+        "val": {
+          "samples": 6759,
+          "tokens": 8836725,
+          "tokens_per_sample_mean": 1307.4,
+          "tokens_per_sample_max": 105429
+        }
+      },
+      "all": {
+        "samples": 675981,
+        "tokens": 859933919,
+        "tokens_per_sample_mean": 1272.1,
+        "tokens_per_sample_p50": 585,
+        "tokens_per_sample_p99": 11051,
+        "tokens_per_sample_max": 223526
+      },
+      "elapsed_s": 241.3,
+      "tokenizer": "tokenizer/Minimind",
+      "vocab_size": 6400,
+      "special_ids": {
+        "<|endoftext|>": 0,
+        "<|im_start|>": 1,
+        "<|im_end|>": 2
+      },
+      "bins": {
+        "train": "zhwiki_train.bin",
+        "val": "zhwiki_val.bin"
+      },
+      "chars": 772303234,
+      "chars_per_token": 0.8981
+    },
+    "zhwiki_qwen": {
+      "format": "text",
+      "source": "D:\\models\\datasets\\zhwiki-20260901\\parquet\\zhwiki-20260901.parquet",
+      "masked": false,
+      "splits": {
+        "train": {
+          "samples": 669222,
+          "tokens": 535382310,
+          "tokens_per_sample_mean": 800.0,
+          "tokens_per_sample_max": 121466
+        },
+        "val": {
+          "samples": 6759,
+          "tokens": 5518544,
+          "tokens_per_sample_mean": 816.5,
+          "tokens_per_sample_max": 59623
+        }
+      },
+      "all": {
+        "samples": 675981,
+        "tokens": 540900854,
+        "tokens_per_sample_mean": 800.2,
+        "tokens_per_sample_p50": 379,
+        "tokens_per_sample_p99": 6763,
+        "tokens_per_sample_max": 121466
+      },
+      "elapsed_s": 183.8,
+      "tokenizer": "tokenizer/Qwen",
+      "vocab_size": 248077,
+      "special_ids": {
+        "<|endoftext|>": 248044,
+        "<|im_start|>": 248045,
+        "<|im_end|>": 248046
+      },
+      "bins": {
+        "train": "zhwiki_qwen_train.bin",
+        "val": "zhwiki_qwen_val.bin"
+      },
+      "chars": 772303234,
+      "chars_per_token": 1.4278
+    },
+    "mix_qwen": {
+      "format": "mix",
+      "source": "datasets\\mix_qwen.json",
+      "masked": false,
+      "sources": [
+        {
+          "path": "D:/models/datasets/zhwiki-20260901/parquet/zhwiki-20260901.parquet",
+          "docs": 669000,
+          "tokens": 535668850,
+          "weight": 0.51,
+          "train_start": 0,
+          "train_end": 530190590
+        },
+        {
+          "path": "D:/models/datasets/fineweb-zh/00000.parquet",
+          "docs": 300000,
+          "tokens": 328477062,
+          "weight": 0.33,
+          "train_start": 530190590,
+          "train_end": 855369661
+        },
+        {
+          "path": "D:/models/datasets/code-math/code_py.parquet",
+          "docs": 50000,
+          "tokens": 115648466,
+          "weight": 0.11,
+          "train_start": 855369661,
+          "train_end": 970031841
+        },
+        {
+          "path": "D:/models/datasets/code-math/math_cot.parquet",
+          "docs": 100000,
+          "tokens": 52753761,
+          "weight": 0.05,
+          "train_start": 970031841,
+          "train_end": 1022277796
+        }
+      ],
+      "splits": {
+        "train": {
+          "samples": 1107810,
+          "tokens": 1022277796,
+          "tokens_per_sample_mean": 922.8
+        },
+        "val": {
+          "samples": 11190,
+          "tokens": 10270343,
+          "tokens_per_sample_mean": 917.8
+        }
+      },
+      "all": {
+        "samples": 1119000,
+        "tokens": 1032548139,
+        "tokens_per_sample_mean": 922.7,
+        "tokens_per_sample_p50": 475,
+        "tokens_per_sample_p99": 7561,
+        "tokens_per_sample_max": 533397
+      },
+      "elapsed_s": 416.3,
+      "tokenizer": "tokenizer/Qwen",
+      "vocab_size": 248077,
+      "special_ids": {
+        "<|endoftext|>": 248044,
+        "<|im_start|>": 248045,
+        "<|im_end|>": 248046
+      },
+      "bins": {
+        "train": "mix_qwen_train.bin",
+        "val": "mix_qwen_val.bin"
+      }
+    },
+    "mix_bil3b": {
+      "format": "mix",
+      "source": "datasets/mix_bil3b.json",
+      "masked": false,
+      "sources": [
+        {
+          "name": "zh_fineweb_edu_v2",
+          "path": [
+            "D:\\models\\datasets\\fineweb-zh\\00000.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\zh\\00001.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\zh\\00002.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\zh\\00003.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\zh\\00004.parquet"
+          ],
+          "docs": 1231000,
+          "tokens": 1486493365,
+          "weight": 0.45,
+          "quota_tokens": 1350000000,
+          "quota_docs": 1231000,
+          "shortfall": 0,
+          "train_start": 0,
+          "train_end": 1471673692,
+          "val_start": 0,
+          "val_end": 14819673
+        },
+        {
+          "name": "en_fineweb_edu",
+          "path": [
+            "D:\\models\\datasets\\mix_bil3b_src\\en\\000_00000.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\en\\000_00001.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\en\\000_00002.parquet"
+          ],
+          "docs": 1102000,
+          "tokens": 1256239053,
+          "weight": 0.4,
+          "quota_tokens": 1200000000,
+          "quota_docs": 1102000,
+          "shortfall": 0,
+          "train_start": 1471673692,
+          "train_end": 2715359509,
+          "val_start": 14819673,
+          "val_end": 27372909
+        },
+        {
+          "name": "code_github_clean",
+          "path": [
+            "D:\\models\\datasets\\code-math\\code_py.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\code\\00001.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\code\\00002.parquet"
+          ],
+          "docs": 127000,
+          "tokens": 368416885,
+          "weight": 0.1,
+          "quota_tokens": 300000000,
+          "quota_docs": 127000,
+          "shortfall": 0,
+          "train_start": 2715359509,
+          "train_end": 3080709948,
+          "val_start": 27372909,
+          "val_end": 30439355
+        },
+        {
+          "name": "math_numina_cot",
+          "path": [
+            "D:\\models\\datasets\\code-math\\math_cot.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\math\\00001.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\math\\00002.parquet",
+            "D:\\models\\datasets\\mix_bil3b_src\\math\\00003.parquet"
+          ],
+          "docs": 284000,
+          "tokens": 157653100,
+          "weight": 0.05,
+          "quota_tokens": 150000000,
+          "quota_docs": 284000,
+          "shortfall": 0,
+          "train_start": 3080709948,
+          "train_end": 3236787718,
+          "val_start": 30439355,
+          "val_end": 32014685
+        }
+      ],
+      "splits": {
+        "train": {
+          "samples": 2716560,
+          "tokens": 3236787718,
+          "tokens_per_sample_mean": 1191.5
+        },
+        "val": {
+          "samples": 27440,
+          "tokens": 32014685,
+          "tokens_per_sample_mean": 1166.7
+        }
+      },
+      "all": {
+        "samples": 2744000,
+        "tokens": 3268802403,
+        "tokens_per_sample_mean": 1191.3,
+        "tokens_per_sample_p50": 723,
+        "tokens_per_sample_p99": 8175,
+        "tokens_per_sample_max": 754147
+      },
+      "elapsed_s": 1292.8,
+      "tokenizer": "tokenizer/yi64k",
+      "vocab_size": 64000,
+      "special_ids": {
+        "<|endoftext|>": 2,
+        "<|im_start|>": 6,
+        "<|im_end|>": 7
+      },
+      "bins": {
+        "train": "mix_bil3b_train.bin",
+        "val": "mix_bil3b_val.bin"
+      }
+    },
+    "chat_mini": {
+      "format": "messages",
+      "source": "train.jsonl + val.jsonl",
+      "splits": {
+        "train": {
+          "samples": 7377,
+          "tokens": 537446,
+          "tokens_per_sample_mean": 72.9
+        },
+        "val": {
+          "samples": 868,
+          "tokens": 62394,
+          "tokens_per_sample_mean": 71.9
+        }
+      },
+      "all": {
+        "samples": 8245,
+        "tokens": 599840,
+        "tokens_per_sample_mean": 72.8,
+        "tokens_per_sample_p50": 45,
+        "tokens_per_sample_p99": 213,
+        "tokens_per_sample_max": 436
+      },
+      "tokenizer": "tokenizer/Minimind",
+      "vocab_size": 6400,
+      "special_ids": {
+        "<|endoftext|>": 0,
+        "<|im_start|>": 1,
+        "<|im_end|>": 2
+      },
+      "bins": {
+        "train": "chat_mini_train.bin",
+        "val": "chat_mini_val.bin"
+      }
+    }
+  }
+}

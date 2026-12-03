@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+
+# 大文件与实验数据托管在 HuggingFace
+weights/
+tokenizer/
+analysis/
+archives/
+datasets/sft/*.npz
+datasets/sft/*.jsonl
+
+# 训练输出与数据缓存
+checkpoints/
+datasets/cache/
+datasets/**/*.bin
+*.STOP

@@ -1,0 +1,5 @@
+16:39:10 tokenizer vocab 63992  preset mix_v8
+16:39:10 tokenize zh_fineweb_edu_v2 ...
+16:39:23   zh_fineweb_edu_v2: 50,016 docs  train 48.8M  val 21.05M  14s
+16:39:38   zh_fineweb_edu_v2: 100,112 docs  train 115.5M  val 21.05M  28s
+16:39:53   zh_fineweb_edu_v2: 150,607 docs  train 183.9M  val 21.05M  44s

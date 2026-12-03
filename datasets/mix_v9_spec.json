@@ -1,0 +1,168 @@
+{
+  "preset": "mix_v9",
+  "target_train_tokens": 10000000000,
+  "val_fraction": 0.01,
+  "block_tokens": 65536,
+  "tokenizer": "tokenizer/yi64k/tokenizer.json",
+  "vocab_size": 64000,
+  "special_ids": {
+    "<|endoftext|>": 2,
+    "<|im_start|>": 6,
+    "<|im_end|>": 7
+  },
+  "methodology": {
+    "schedule": "static",
+    "epochs": 1,
+    "mixing": "hash-split documents, sample source quotas without replacement, shuffle 64K-token blocks",
+    "proxy_token_budgets": [10000000, 100000000],
+    "selection_metrics": ["per_source_validation_loss", "ood_finewiki_loss", "code_loss", "math_loss"],
+    "selection_rule": "choose the Pareto knee on in-domain and OOD validation, then freeze one static mix",
+    "identity_data": "excluded from V9-Base; reserve identity/instruction data for SFT"
+  },
+  "sources": [
+    {
+      "name": "en_fineweb_edu",
+      "kind": "text",
+      "column": "text",
+      "min_chars": 200,
+      "quota_pct": 36.23,
+      "quota_train_tokens": 3623000000,
+      "origins": ["v7", "v8", "v9_expansion"],
+      "files": [
+        "${V7_RAW}/mix_bil3b_src/en/000_00000.parquet",
+        "${V7_RAW}/mix_bil3b_src/en/000_00001.parquet",
+        "${V7_RAW}/mix_bil3b_src/en/000_00002.parquet",
+        "${V8_RAW}/en_003.parquet",
+        "${V8_RAW}/en_004.parquet",
+        "${V8_RAW}/en_005.parquet",
+        "${V8_RAW}/en_006.parquet",
+        "${V8_RAW}/en_007.parquet",
+        "${V8_RAW}/en_008.parquet",
+        "${V8_RAW}/en_009.parquet"
+      ]
+    },
+    {
+      "name": "zh_fineweb_edu",
+      "kind": "text",
+      "column": "text",
+      "min_chars": 200,
+      "quota_pct": 30.0,
+      "quota_train_tokens": 3000000000,
+      "origins": ["v7", "v8", "v9_expansion"],
+      "files": [
+        "${V7_RAW}/fineweb-zh/00000.parquet",
+        "${V7_RAW}/mix_bil3b_src/zh/00001.parquet",
+        "${V7_RAW}/mix_bil3b_src/zh/00002.parquet",
+        "${V7_RAW}/mix_bil3b_src/zh/00003.parquet",
+        "${V7_RAW}/mix_bil3b_src/zh/00004.parquet",
+        "${V8_RAW}/zh_00000.parquet",
+        "${V8_RAW}/zh_00001.parquet",
+        "${V8_RAW}/zh_00002.parquet",
+        "${V8_RAW}/zh_00003.parquet",
+        "${V8_RAW}/zh_00004.parquet"
+      ]
+    },
+    {
+      "name": "code_github",
+      "kind": "code",
+      "min_chars": 50,
+      "quota_pct": 10.0,
+      "quota_train_tokens": 1000000000,
+      "origins": ["v7", "v8", "v9_expansion"],
+      "files": [
+        "${V7_RAW}/code-math/code_py.parquet",
+        "${V7_RAW}/mix_bil3b_src/code/00001.parquet",
+        "${V7_RAW}/mix_bil3b_src/code/00002.parquet",
+        "${V8_RAW}/gh_00000.parquet",
+        "${V8_RAW}/gh_00001.parquet",
+        "${V8_RAW}/gh_00002.parquet",
+        "${V8_RAW}/gh_00003.parquet",
+        "${V8_RAW}/gh_00004.parquet",
+        "${V8_RAW}/gh_00005.parquet",
+        "${V8_RAW}/gh_00006.parquet",
+        "${V8_RAW}/gh_00007.parquet"
+      ]
+    },
+    {
+      "name": "math_finemath",
+      "kind": "text",
+      "column": "text",
+      "min_chars": 50,
+      "quota_pct": 12.0,
+      "quota_train_tokens": 1200000000,
+      "origins": ["v7", "v8", "v9_expansion"],
+      "files": [
+        "${V7_RAW}/code-math/math_cot.parquet",
+        "${V7_RAW}/mix_bil3b_src/math/00001.parquet",
+        "${V7_RAW}/mix_bil3b_src/math/00002.parquet",
+        "${V7_RAW}/mix_bil3b_src/math/00003.parquet",
+        "${V8_RAW}/math_00000.parquet",
+        "${V8_RAW}/math_00001.parquet",
+        "${V8_RAW}/math_00002.parquet",
+        "${V8_RAW}/math_00003.parquet",
+        "${V8_RAW}/math_00004.parquet",
+        "${V8_RAW}/math_00005.parquet",
+        "${V8_RAW}/math_00006.parquet",
+        "${V8_RAW}/math_00007.parquet",
+        "${V8_RAW}/math_00008.parquet",
+        "${V8_RAW}/math_00009.parquet",
+        "${V8_RAW}/math_00010.parquet",
+        "${V8_RAW}/math_00011.parquet",
+        "${V8_RAW}/math_00012.parquet"
+      ]
+    },
+    {
+      "name": "zhwiki",
+      "kind": "wiki",
+      "columns": ["title", "text"],
+      "min_chars": 200,
+      "quota_pct": 5.8,
+      "quota_train_tokens": 580000000,
+      "origins": ["v8"],
+      "files": [
+        "${V8_RAW}/zhwiki.parquet"
+      ]
+    },
+    {
+      "name": "cosmopedia_v2",
+      "kind": "text",
+      "column": "text",
+      "min_chars": 200,
+      "quota_pct": 5.97,
+      "quota_train_tokens": 597000000,
+      "origins": ["v8", "v9_expansion"],
+      "files": [
+        "${V8_RAW}/cosmo_00000.parquet",
+        "${V8_RAW}/cosmo_00001.parquet",
+        "${V8_RAW}/cosmo_00002.parquet"
+      ]
+    }
+  ],
+  "proxy_variants": {
+    "baseline": {},
+    "code_math_heavy": {
+      "en_fineweb_edu": 33.23,
+      "zh_fineweb_edu": 27.0,
+      "code_github": 13.0,
+      "math_finemath": 15.0,
+      "zhwiki": 5.8,
+      "cosmopedia_v2": 5.97
+    },
+    "less_synthetic": {
+      "en_fineweb_edu": 37.715,
+      "zh_fineweb_edu": 31.485,
+      "code_github": 10.0,
+      "math_finemath": 12.0,
+      "zhwiki": 5.8,
+      "cosmopedia_v2": 3.0
+    },
+    "more_wiki": {
+      "en_fineweb_edu": 34.73,
+      "zh_fineweb_edu": 28.5,
+      "code_github": 10.0,
+      "math_finemath": 12.0,
+      "zhwiki": 8.8,
+      "cosmopedia_v2": 5.97
+    }
+  }
+}
