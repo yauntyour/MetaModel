@@ -16,7 +16,7 @@ tags:
 
 # MetaModel V9（MoLA）
 
-MetaModel 是 **MoLA（Mixture of Layer/Active）** 架构的 V9 发布版本：**58,883,203 物理参数存储，16,473,600 decoder 矩阵参数/token 激活（28.0%）**。MoA 在 FFN 的 up/down 两个阶段做 token 级 top-2 稀疏激活，单层可组合 64 条专家对；LayerRouter 以序列为单位学习 216 种层执行顺序（每层仍执行一次，不是跳层）。模型在 10B token 中英代码数学混合语料上训练。
+MetaModel 是 **MoLA（Mixture of Layer/Active）** 架构的 V9 发布版本：**58,883,203 物理参数存储，16,473,600 decoder 矩阵参数/token 激活（28.0%）**。MoA 在 FFN 的 up/down 两个阶段做 token 级 top-2 稀疏激活，单层可组合 64 条专家对（单 token 2 up + 2 down 投影，k²=4 条有效组合）；LayerRouter 以序列为单位学习 216 种层执行顺序（每层仍执行一次，不是跳层）。模型在 10B token 中英代码数学混合语料上训练。
 
 - **代码与训练说明**：<https://github.com/yauntyour/MetaModel>
 - **实验数据与原始指标**：<https://huggingface.co/datasets/Yauntyours/MetaModel-Experiments>
@@ -51,6 +51,8 @@ MetaModel 是 **MoLA（Mixture of Layer/Active）** 架构的 V9 发布版本：
 | Pair capacity 等效 | 310,480,003（5.273×） |
 
 16,384 个真实 token 的实测（13 层平均）：up/down 路由熵 **1.156 / 1.215 nats**，有效专家 **3.24 / 3.42（共 8）**，每 token 有效专家对 **4.90 / 64**，最大单 pair 质量 **0.369**。
+
+![MoA 两阶段专家路由](https://huggingface.co/Yauntyours/MetaModel/resolve/main/assets/MoA.svg)
 
 > `E²` 与 `(N!)^R` 是跨样本容量上界，不是参数量或单 token 容量；5.273× 只是 expert-pair 容量换算，不能用于显存、tok/param 或 Chinchilla 配比。200M-token scaling 支线对照中 total-matched Dense 的 CE 仍最低，MoLA 的容量优势需要更长预算验证。
 

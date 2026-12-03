@@ -3,7 +3,7 @@
 **MetaModel** 是 [MoLA（Mixture of Layer/Active）](https://github.com/yauntyour/MoLA) 架构的 V9 发布版本。MoLA 把 FFN 容量集中到专家库，再用稀疏路由按 token 取用：
 
 - **58,883,203 物理参数存储，16,473,600 decoder 矩阵参数/token 激活（28.0%）**；
-- **每层 64 条 up/down 专家对组合（E²=64），单 token 只执行 k²=4 条**；实测语料覆盖 58/64（91%），每 token 有效专家对 4.90；
+- **每层 64 条 up/down 专家对组合（E²=64），单 token 只有 k²=4 条有效组合（2 up + 2 down 投影）**；实测语料覆盖 58/64（91%），每 token 有效专家对 4.90；
 - **216 种层执行顺序（(3!)³）**，由 LayerRouter 按序列选择；每层仍执行一次，不减少计算；
 - **10B token** 中英代码数学 6 源静态混合（1 epoch），V9-Base 最佳验证 **BPB 1.1607 / CE 3.1359**（step 79,000）；
 - SFT 对话模型最佳验证 **CE 2.8480**（loss 2.9327，step 900）；附 60 项云端对照实验的原始 metrics。
