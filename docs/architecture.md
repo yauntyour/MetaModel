@@ -824,7 +824,7 @@ bpb = CE / ln(2) / bytes_per_token
 - **bf16 需要 CUDA**：CPU 上会回退到 fp32；`chat.py` 当前未使用 autocast。
 - **`--compile` 是实验性的**：平台不支持时会打印信息并回退。
 - **`layer_hops` / `anchor_after_hops` 是遗留配置**：当前排列路由不使用任意跳数或自环。
-- **仓库未提供 LICENSE 文件**：如需复用代码，请先确认授权方式。
+- **许可**：代码与权重为 Apache-2.0，实验归档为 CC BY 4.0；上游数据与 tokenizer 许可见仓库根目录 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)。
 
 ## 相关文件
 

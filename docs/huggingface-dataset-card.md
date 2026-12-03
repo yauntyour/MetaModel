@@ -1,3 +1,15 @@
+---
+language:
+- zh
+- en
+license: cc-by-4.0
+tags:
+- mola
+- mixture-of-experts
+- language-model
+- experiment-archive
+---
+
 # MetaModel-Experiments
 
 MetaModel V9（MoLA）的实验归档：预训练/SFT 的原始日志与指标、60 项支线对照实验的报告与逐 run metrics、容量与路由分析。
@@ -38,6 +50,23 @@ MetaModel V9（MoLA）的实验归档：预训练/SFT 的原始日志与指标�
 - `val_loss = CE + aux`；`BPB = CE / ln(2) / bytes_per_token`，V9 验证集 `bytes_per_token=3.897951171875`。
 - 部分分析脚本中的路径仍指向原训练主机，运行前请调整。
 - 权重文件不在此仓库，见模型仓库：<https://huggingface.co/Yauntyours/MetaModel>。
+
+## 许可与归属
+
+实验归档中的日志、指标、报告与图表以 **CC BY 4.0** 发布，Copyright 2026 Yauntyours，见 [`LICENSE`](./LICENSE)。
+
+上游训练数据许可：
+
+| 数据源 | 上游许可 |
+| --- | --- |
+| FineWeb-Edu | ODC-By 1.0 |
+| chinese-fineweb-edu-v2 | Apache-2.0 |
+| FineMath-4plus | ODC-By 1.0 |
+| codeparrot/github-code | 逐仓库许可（other） |
+| SmolLM Cosmopedia v2 | ODC-By 1.0 |
+| 中文维基百科 | CC BY-SA 4.0 |
+
+本仓库中的作业配置与代码副本（`configs/`、`archives/sft_continue79/cloud_src/model.py`）仅作实验溯源，代码许可为 Apache-2.0（主仓库）。完整第三方归属见 `THIRD_PARTY_NOTICES.md`。
 
 ## 引用
 

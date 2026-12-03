@@ -1,0 +1,10 @@
+MetaModel V9
+Copyright 2026 Yauntyours
+
+This product includes software and model artifacts developed by Yauntyours,
+and third-party components and training data attributed in
+THIRD_PARTY_NOTICES.md.
+
+The code and model weights are licensed under the Apache License, Version 2.0
+(see LICENSE). The experiment archive in the HuggingFace dataset repository
+is licensed under CC BY 4.0.

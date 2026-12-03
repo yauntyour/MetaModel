@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use MetaModel V9 in your work, please cite this repository."
+title: "MetaModel V9: MoLA (Mixture of Layer/Active)"
+abstract: >-
+  A 58.9M-parameter decoder-only language model with two-stage Mixture of
+  Active experts and sequence-level Mixture of Layers permutation routing,
+  trained on 10B tokens of a six-source Chinese/English/code/math mixture.
+authors:
+  - name: "Yauntyours"
+    website: "https://github.com/yauntyour"
+type: software
+license: Apache-2.0
+repository-code: "https://github.com/yauntyour/MetaModel"
+url: "https://huggingface.co/Yauntyours/MetaModel"
+date-released: "2026-12-03"
+keywords:
+  - mixture-of-experts
+  - mixture-of-layers
+  - sparse-routing
+  - language-model
+  - pytorch

@@ -208,12 +208,34 @@ MetaModel/
 - **生成质量有限**：预训练基座会复读；SFT 欠拟合，适合架构研究而非生产对话。
 - **大文件不在 GitHub**：权重、tokenizer 与实验归档托管在 HuggingFace；本仓库只保留代码、文档、配置与数据构建脚本。
 - **数据不分发**：token 二进制约 14GB，需按 `datasets/` 脚本重建；manifest 中的 bin 路径对应云端目录，本地使用需调整。
-- **代码未附 LICENSE**：复用前请先确认授权。
 - **`E²` / `(N!)^R` 不是参数量**：不要用于 tok/param、显存或 Chinchilla 配比换算。
 
 ## 数据来源
 
 V9 语料来自以下公开数据集（许可遵循上游）：FineWeb-Edu、opencsg/chinese-fineweb-edu-v2、FineMath-4plus、codeparrot/github-code、SmolLM Cosmopedia v2、中文维基。混合比例与筛选规则见 [`datasets/mix_v9_spec.json`](datasets/mix_v9_spec.json)。
+
+## 许可与第三方
+
+| 对象 | 许可 |
+| --- | --- |
+| 本仓库代码 | [Apache-2.0](LICENSE)，Copyright 2026 Yauntyours |
+| 模型权重（HF 模型仓） | Apache-2.0（与代码相同） |
+| 实验归档（HF 数据集仓） | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+训练数据遵循各上游许可：
+
+| 数据源 | 上游许可 |
+| --- | --- |
+| FineWeb-Edu | ODC-By 1.0 |
+| chinese-fineweb-edu-v2 | Apache-2.0 |
+| FineMath-4plus | ODC-By 1.0 |
+| codeparrot/github-code | 逐仓库许可（数据集卡标注 other） |
+| SmolLM Cosmopedia v2 | ODC-By 1.0 |
+| 中文维基百科 | CC BY-SA 4.0 |
+
+依赖：PyTorch（BSD-3-Clause）、NumPy（BSD-3-Clause）、HuggingFace tokenizers（Apache-2.0）。`tokenizer/Qwen`、`tokenizer/yi64k`、`tokenizer/Minimind` 按原样分发，再分发或商用前请核对对应上游（Qwen / Yi / MiniMind）的许可。
+
+> 权重许可是作者对发布权重授予的许可；训练语料许可仍约束其原始文本。商用或其他场景使用前，请自行评估上游数据许可与输出风险。完整清单见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)，引用信息见 [`CITATION.cff`](CITATION.cff)。
 
 ## 与 MoLA 仓库的关系
 

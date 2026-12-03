@@ -6,14 +6,16 @@
 
 `mix_v9_code_math_heavy`：10,000,000,000 train tokens + 100,000,000 val tokens，单 epoch、静态配比、文档哈希划分后按 64K-token 块全局洗牌。
 
-| 来源 | 配额 | 说明 |
-| --- | ---: | --- |
-| `en_fineweb_edu` | 36.23%（3.623B） | FineWeb-Edu 英文 |
-| `zh_fineweb_edu` | 30.00%（3.000B） | opencsg chinese-fineweb-edu-v2 |
-| `math_finemath` | 12.00%（1.200B） | FineMath-4plus |
-| `code_github` | 10.00%（1.000B） | codeparrot/github-code |
-| `cosmopedia_v2` | 5.97%（597M） | SmolLM Cosmopedia v2 |
-| `zhwiki` | 5.80%（580M） | 中文维基 |
+| 来源 | 配额 | 上游许可 | 说明 |
+| --- | ---: | --- | --- |
+| `en_fineweb_edu` | 36.23%（3.623B） | ODC-By 1.0 | FineWeb-Edu 英文 |
+| `zh_fineweb_edu` | 30.00%（3.000B） | Apache-2.0 | opencsg chinese-fineweb-edu-v2 |
+| `math_finemath` | 12.00%（1.200B） | ODC-By 1.0 | FineMath-4plus |
+| `code_github` | 10.00%（1.000B） | 逐仓库许可（other） | codeparrot/github-code |
+| `cosmopedia_v2` | 5.97%（597M） | ODC-By 1.0 | SmolLM Cosmopedia v2 |
+| `zhwiki` | 5.80%（580M） | CC BY-SA 4.0 | 中文维基 |
+
+打包后的 V9 语料是上述数据的 tokenized derivative，上游许可继续生效；完整归属见仓库根目录 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)。
 
 构建流程：
 

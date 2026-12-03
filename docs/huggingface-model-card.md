@@ -4,6 +4,7 @@ language:
 - en
 library_name: pytorch
 pipeline_tag: text-generation
+license: apache-2.0
 tags:
 - mola
 - mixture-of-experts
@@ -80,7 +81,12 @@ python chat.py --model weights/v9_sft_best.pt --tokenizer tokenizer/yi64k/tokeni
 - 没有 KV cache，每生成一个 token 重算整个上下文。
 - 层路由只决定顺序，每个样本仍执行全部 13 层。
 - `E²` / `(N!)^R` 是跨样本容量上界，不是参数量，不应用于 tok/param 或显存换算。
-- 代码仓库未附 LICENSE；权重与代码的复用请先联系作者确认授权。
+
+## 许可
+
+- 代码与权重：**Apache-2.0**，Copyright 2026 Yauntyours。见 [LICENSE](https://github.com/yauntyour/MetaModel/blob/main/LICENSE)。
+- 训练数据遵循上游许可：FineWeb-Edu / FineMath-4plus / SmolLM Cosmopedia v2 为 ODC-By 1.0；chinese-fineweb-edu-v2 为 Apache-2.0；codeparrot/github-code 为逐仓库许可（other）；中文维基为 CC BY-SA 4.0。
+- 权重许可是作者对发布权重授予的许可，上游语料许可仍约束原始文本；商用前请自行评估。完整归属见 [THIRD_PARTY_NOTICES.md](https://github.com/yauntyour/MetaModel/blob/main/THIRD_PARTY_NOTICES.md)。
 
 ## 引用
 
