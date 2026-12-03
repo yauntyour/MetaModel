@@ -6,8 +6,10 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Optional
 
 import torch
+import torch.nn as nn
 from tokenizers import Tokenizer
 
 from model import MetaModel, ModelConfig
@@ -21,7 +23,7 @@ SPECIAL_IDS = {
     "<|endoftext|>": EOS,
 }
 ROOT = Path(__file__).resolve().parent
-DEFAULT_MODEL = ROOT / "archives/v9_sft_mix_v2_79k/v9_sft_mix_v2_best.pt"
+DEFAULT_MODEL = ROOT / "archives/v9-sft/best/v9_sft_mix_v2_continue79_best.pt"
 DEFAULT_SYSTEM = "你是一个乐于助人的助手。"
 EXIT_COMMANDS = {"exit", "quit", ":q", "/exit", "/quit"}
 CLEAR_COMMANDS = {"/clear", "/reset", "/new"}
@@ -43,11 +45,20 @@ def load_checkpoint(path: Path) -> dict:
     return torch.load(path, map_location="cpu", weights_only=False)
 
 
-def load_model(path: Path, device: torch.device) -> MetaModel:
+def load_model(
+    path: Path,
+    device: torch.device,
+    rope: Optional[bool] = None,
+    head_norm: bool = True,
+) -> MetaModel:
     ckpt = load_checkpoint(path)
     if "config" not in ckpt or "model" not in ckpt:
         raise SystemExit(f"{path}: not a MetaModel checkpoint")
     cfg = ModelConfig.from_dict(ckpt["config"])
+    # V9 checkpoints predate the RoPE-in-linear-attention flag; they were
+    # trained without it, so keep the switch explicit instead of guessing.
+    if rope is not None:
+        cfg.linear_attention_rope = rope
     model = MetaModel(cfg)
     state = {
         k.removeprefix("_orig_mod.").removeprefix("module."): v
@@ -55,6 +66,10 @@ def load_model(path: Path, device: torch.device) -> MetaModel:
     }
     model.load_state_dict(state, strict=True)
     model.to(device).eval()
+    if not head_norm:
+        # V9-era weights keep their logit scale in the residual stream; adding
+        # head_norm would flatten the distribution towards uniform.
+        model.head_norm = nn.Identity()
     return model
 
 
@@ -177,6 +192,20 @@ def main() -> int:
     p.add_argument("--repetition_penalty", type=float, default=1.05)
     p.add_argument("--device", default="auto")
     p.add_argument("--threads", type=int, default=0)
+    p.add_argument(
+        "--no_linear_attention_rope",
+        dest="linear_attention_rope",
+        action="store_false",
+        default=None,
+        help="evaluate V9-era weights without RoPE in the routed linear-attention "
+        "layers (default: follow the checkpoint, i.e. the current architecture)",
+    )
+    p.add_argument(
+        "--no_head_norm",
+        action="store_true",
+        help="skip head_norm before the tied head; needed to reproduce V9-era "
+        "weights, which were trained without it",
+    )
     args = p.parse_args()
 
     if args.threads > 0:
@@ -186,7 +215,9 @@ def main() -> int:
     else:
         device = torch.device(args.device)
 
-    model = load_model(args.model, device)
+    model = load_model(
+        args.model, device, args.linear_attention_rope, not args.no_head_norm
+    )
     tok = load_tokenizer(args.tokenizer)
     system = None if args.no_system else args.system
     history: list[tuple[str, str]] = [("system", system)] if system else []
@@ -207,7 +238,9 @@ def main() -> int:
         print(answer(history + [("user", args.prompt)]))
         return 0
 
-    print(f"model={args.model} device={device}")
+    print(f"model={args.model} device={device} "
+          f"head_norm={'off' if args.no_head_norm else 'on'} "
+          f"rope={model.cfg.linear_attention_rope}")
     print("type /help for commands, /exit to quit")
     while True:
         try:

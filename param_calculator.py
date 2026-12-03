@@ -382,7 +382,8 @@ def calculate(cfg: ModelConfig, weight_bytes: int = 2) -> dict:
                 "The equivalent total counts each physical layer once; it does not multiply parameters by the MoL path bound.",
                 "The MoL path bound is (N!)^R for learned permutations of each routed block, not a parameter multiplier.",
                 "Active compute counts the executed top-k up/down matrices, shared FFN, attention, routers and tied output head.",
-                "The current forward stores head_norm but does not apply it, so it is physical-only in this accounting.",
+                "The head_norm runs before the tied head on every forward; its D weights "
+                "are counted as physical capacity only.",
             ],
         },
     }

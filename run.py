@@ -29,29 +29,26 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 import torch
-import torch.nn.functional as F
+import torch.nn as nn
 from tokenizers import Tokenizer
 
 from model import MetaModel, ModelConfig
 
 ROOT = Path(__file__).resolve().parent
 # train.py writes <out>.pt / <out>_best.pt, with out defaulting to
-# checkpoints/Meta-V7.  Prefer the final layer-routed checkpoint, then its best
-# snapshot; earlier fixed-order weights are not auto-loaded.
-DEFAULT_CKPT = ROOT / "checkpoints/Meta-V7.pt"
-DEFAULT_BEST_CKPT = ROOT / "checkpoints/Meta-V7_best.pt"
-ARCHIVE_CKPT = ROOT / "checkpoints/archive/Meta-V7.pt"
-ARCHIVE_BEST_CKPT = ROOT / "checkpoints/archive/Meta-V7_best.pt"
+# checkpoints/Meta-V9.  Prefer the current layer-routed checkpoints, then the
+# archived V7 weights; earlier fixed-order weights are not auto-loaded.
+DEFAULT_CKPTS = (
+    ROOT / "checkpoints/Meta-V9.pt",
+    ROOT / "checkpoints/Meta-V9_best.pt",
+    ROOT / "checkpoints/Meta-V7.pt",
+    ROOT / "checkpoints/Meta-V7_best.pt",
+)
 
 
 def find_default_checkpoint() -> Optional[Path]:
-    """Return the layer-routed checkpoint, preferring the final snapshot."""
-    for path in (
-        DEFAULT_CKPT,
-        DEFAULT_BEST_CKPT,
-        ARCHIVE_CKPT,
-        ARCHIVE_BEST_CKPT,
-    ):
+    """Return the newest usable layer-routed checkpoint, final snapshot first."""
+    for path in DEFAULT_CKPTS:
         if path.is_file():
             return path
     return None
@@ -69,8 +66,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--ckpt",
         type=Path,
         default=None,
-        help="checkpoint to load (default: checkpoints/Meta-V7.pt, "
-        "else its _best.pt, then checkpoints/archive/Meta-V7.pt)",
+        help="checkpoint to load (default: checkpoints/Meta-V9.pt, else its "
+        "_best.pt, then the Meta-V7 snapshots in checkpoints/)",
     )
     p.add_argument(
         "--tokenizer",
@@ -123,6 +120,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--device", type=str, default="auto")
     p.add_argument("--dtype", choices=("auto", "bf16", "fp32"), default="auto")
+    p.add_argument(
+        "--no_linear_attention_rope",
+        dest="linear_attention_rope",
+        action="store_false",
+        default=None,
+        help="evaluate V9-era weights without RoPE in the routed linear-attention "
+        "layers (default: follow the checkpoint, i.e. the current architecture)",
+    )
+    p.add_argument(
+        "--no_head_norm",
+        action="store_true",
+        help="skip head_norm before the tied head; needed to reproduce V9-era "
+        "weights, which were trained without it",
+    )
     p.add_argument("--seed", type=int, default=1337)
     return p
 
@@ -184,7 +195,12 @@ def autocast(device: torch.device, use_bf16: bool):
 # ---------------------------------------------------------------------------
 # Checkpoint / tokenizer
 # ---------------------------------------------------------------------------
-def load_model(path: Path, device: torch.device) -> tuple[MetaModel, ModelConfig, dict]:
+def load_model(
+    path: Path,
+    device: torch.device,
+    rope: Optional[bool] = None,
+    head_norm: bool = True,
+) -> tuple[MetaModel, ModelConfig, dict]:
     if not path.is_file():
         raise SystemExit(f"checkpoint not found: {path}")
 
@@ -200,6 +216,8 @@ def load_model(path: Path, device: torch.device) -> tuple[MetaModel, ModelConfig
         )
 
     cfg = ModelConfig.from_dict(ckpt["config"])
+    if rope is not None:
+        cfg.linear_attention_rope = rope
     model = MetaModel(cfg)
     state = {
         key.removeprefix("_orig_mod."): value for key, value in ckpt["model"].items()
@@ -213,6 +231,11 @@ def load_model(path: Path, device: torch.device) -> tuple[MetaModel, ModelConfig
             "with `train.py --base <ckpt>`"
         ) from exc
     model.to(device).eval()
+    if not head_norm:
+        # V9-era weights were trained with an unnormalised head; their logit
+        # scale lives in the ~175 RMS residual stream, so applying head_norm
+        # collapses the distribution towards uniform.
+        model.head_norm = nn.Identity()
     return model, cfg, ckpt
 
 
@@ -273,6 +296,9 @@ def resolve_tokenizer(args: argparse.Namespace, ckpt: dict, cfg: ModelConfig) ->
         candidates.append(ROOT / "tokenizer/Minimind")
     elif cfg.vocab_size >= 200_000:
         candidates.append(ROOT / "tokenizer/Qwen")
+    elif cfg.vocab_size >= 32_000:
+        # yi64k is the 64k vocabulary used by the V9 corpus (mix_v9_spec.json).
+        candidates.append(ROOT / "tokenizer/yi64k")
 
     for path in candidates:
         if (path / "tokenizer.json").is_file():
@@ -394,7 +420,8 @@ def generate(
 
     for _ in range(args.max_new_tokens):
         with autocast(args.device, args.use_bf16):
-            logits = model(ids).logits[:, -1, :].float()
+            hidden, _ = model.forward_features(ids)
+            logits = model.project_logits(hidden[:, -1:, :])[:, 0, :]
 
         next_id = sample_next(
             logits,
@@ -424,7 +451,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.device.type == "cuda":
         torch.cuda.manual_seed_all(args.seed)
 
-    model, cfg, ckpt = load_model(args.ckpt, args.device)
+    model, cfg, ckpt = load_model(
+        args.ckpt, args.device, args.linear_attention_rope, not args.no_head_norm
+    )
     tokenizer_dir = resolve_tokenizer(args, ckpt, cfg)
     tok = load_tokenizer(tokenizer_dir, cfg)
     stops = parse_stop_ids(tok, args.stop)
@@ -435,7 +464,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     print(f"tokenizer : {tokenizer_dir}")
     print(
         f"model     : {cfg.d_model}d x {cfg.n_layers} layers, "
-        f"vocab {cfg.vocab_size}"
+        f"vocab {cfg.vocab_size} | head_norm={'off' if args.no_head_norm else 'on'} "
+        f"rope={cfg.linear_attention_rope}"
     )
     emb_params = model.embedding_parameters()
     total_params = model.num_parameters()

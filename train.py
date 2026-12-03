@@ -93,13 +93,13 @@ ARCH_FIELDS = (
     "auto_anchor_layers",
     "num_routed_blocks",
     "linear_routed_attention",
+    "linear_attention_rope",
     "linear_attention_chunk_size",
     "layer_balance_coef",
     "layer_history_decay",
     "anchor_layers",
     "anchor_after_hops",
     "norm_eps",
-    "final_norm",
     "logit_softcap",
     "final_ffn_scale",
     "final_ffn_branch_norm",
@@ -189,21 +189,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="use standard causal attention instead of linear attention in R blocks",
     )
     arch.add_argument(
+        "--no_linear_attention_rope",
+        dest="linear_attention_rope",
+        action="store_false",
+        default=True,
+        help="disable RoPE inside routed linear attention (pre-V10 behaviour)",
+    )
+    arch.add_argument(
         "--linear_attention_chunk_size",
         type=int,
         default=512,
         help="chunk size for routed linear attention",
-    )
-    arch.add_argument(
-        "--final_norm",
-        action="store_true",
-        help="apply head_norm before the tied-embedding logits",
-    )
-    arch.add_argument(
-        "--final_norm_init",
-        type=float,
-        default=1.0,
-        help="head_norm weight used when --init starts a new run",
     )
     arch.add_argument(
         "--logit_softcap",
@@ -1319,14 +1315,13 @@ def make_config(args: argparse.Namespace, vocab: int) -> ModelConfig:
         auto_anchor_layers=not args.no_auto_anchor_layers,
         num_routed_blocks=args.num_routed_blocks,
         linear_routed_attention=not args.no_linear_routed_attention,
+        linear_attention_rope=args.linear_attention_rope,
         linear_attention_chunk_size=args.linear_attention_chunk_size,
         layer_balance_coef=args.layer_balance,
         layer_history_decay=args.layer_history_decay,
         anchor_layers=parse_int_tuple(args.anchor_layers),
         anchor_after_hops=anchor_after or None,
         aux_mean=not args.no_aux_mean,
-        final_norm=args.final_norm,
-        final_norm_init=args.final_norm_init,
         logit_softcap=args.logit_softcap,
         final_ffn_scale=args.final_ffn_scale,
         final_ffn_branch_norm=args.final_ffn_branch_norm,
@@ -1509,10 +1504,6 @@ def main(argv: Optional[list] = None) -> int:
         print(f"resumed  : {resume_path} at step {start_step} (best {best_val:.4f})")
     elif init_ckpt is not None:
         load_base_weights(raw_model, init_ckpt["model"], init_path)
-        if cfg.final_norm and cfg.final_norm_init != 1.0:
-            with torch.no_grad():
-                raw_model.head_norm.weight.fill_(cfg.final_norm_init)
-            print(f"head_norm: initialised to {cfg.final_norm_init:g}")
         print("start    : step 0 (fresh optimizer and LR schedule)")
     else:
         torch.manual_seed(args.seed + args.rank)
@@ -1539,6 +1530,11 @@ def main(argv: Optional[list] = None) -> int:
             model = raw_model
 
     n_params = raw_model.num_parameters()
+    routed_attn = (
+        "linear+rope"
+        if cfg.linear_routed_attention and cfg.linear_attention_rope
+        else ("linear" if cfg.linear_routed_attention else "causal")
+    )
     print(
         f"model    : {n_params:,} params | D={cfg.d_model} H={cfg.n_heads} "
         f"S={cfg.n_layers} E={cfg.n_experts} K={cfg.top_k} "
@@ -1546,6 +1542,7 @@ def main(argv: Optional[list] = None) -> int:
         f"R_blocks={cfg.num_routed_blocks} R_size={cfg.layers_per_routed_block} "
         f"anchors={list(cfg.anchor_layers)} execs={cfg.total_layer_executions} "
         f"router={cfg.layer_router_input}/gumbel={cfg.layer_gumbel} | "
+        f"routed_attn={routed_attn} softcap={cfg.logit_softcap:g} | "
         f"balance={cfg.layer_balance_coef:g}/ema={cfg.layer_history_decay:g} | "
         f"L={args.seq_len} B={args.batch} GA={args.grad_accum}"
     )

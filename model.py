@@ -40,6 +40,7 @@ class ModelConfig:
     auto_anchor_layers: bool = True
     num_routed_blocks: int = 1
     linear_routed_attention: bool = True
+    linear_attention_rope: bool = True
     linear_attention_chunk_size: int = 512
     layer_balance_coef: float = 5e-2
     layer_history_decay: float = 0.9
@@ -48,8 +49,6 @@ class ModelConfig:
     static_layers: bool = False
 
     norm_eps: float = 1e-6
-    final_norm: bool = False
-    final_norm_init: float = 1.0
     logit_softcap: float = 0.0
     final_ffn_scale: float = 0.0
     final_ffn_branch_norm: bool = False
@@ -92,8 +91,6 @@ class ModelConfig:
             raise ValueError("layer balance coefficient must be >= 0")
         if not 0.0 <= self.layer_history_decay < 1.0:
             raise ValueError("layer history decay must be in [0, 1)")
-        if self.final_norm_init <= 0:
-            raise ValueError("final_norm_init must be > 0")
         if self.logit_softcap < 0:
             raise ValueError("logit_softcap must be >= 0")
         if self.final_ffn_scale < 0:
@@ -218,7 +215,13 @@ class ModelConfig:
 
     @classmethod
     def from_dict(cls, data: dict) -> "ModelConfig":
-        """Rebuild a config, preserving legacy router behavior when absent."""
+        """Rebuild a config from a checkpoint.
+
+        Keys missing from ``data`` take the current defaults, so a checkpoint
+        written before a flag existed is evaluated with the current
+        architecture; pass an explicit override (``--no_linear_attention_rope``,
+        ``--no_head_norm``) to reproduce what that run was trained as.
+        """
         names = {f.name for f in cls.__dataclass_fields__.values()}
         values = {k: v for k, v in data.items() if k in names}
         values.setdefault("layer_router_input", "last")
@@ -346,13 +349,26 @@ class CausalAttention(nn.Module):
 
 
 class LinearAttention(nn.Module):
-    """Chunked causal linear attention with an ELU+1 feature map."""
+    """Chunked causal linear attention with an ELU+1 feature map.
+
+    With ``cfg.linear_attention_rope`` the q/k projections are rotated by the
+    same RoPE table the causal anchor layers use, so a routed layer sees an
+    explicit position signal instead of inferring position from the residual
+    stream alone.  Rotation happens after the fp32 upcast that the ELU+1
+    feature map already needs, so it adds no extra cast.
+
+    Note: RoPE applied before a non-linear feature map is not an exact
+    relative-position kernel -- the ELU+1 map does not commute with rotation,
+    so this restores a positional *phase* rather than distance-dependent
+    weights.  ``--no_linear_attention_rope`` restores the pre-V10 behaviour.
+    """
 
     def __init__(self, cfg: ModelConfig):
         super().__init__()
         self.n_heads = cfg.n_heads
         self.head_dim = cfg.head_dim
         self.chunk_size = cfg.linear_attention_chunk_size
+        self.use_rope = cfg.linear_attention_rope
         self.qkv = nn.Linear(cfg.d_model, 3 * cfg.d_model, bias=False)
         self.out = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
 
@@ -360,8 +376,17 @@ class LinearAttention(nn.Module):
         batch, seq_len, _ = x.shape
         qkv = self.qkv(x).view(batch, seq_len, 3, self.n_heads, self.head_dim)
         q, k, v = qkv.permute(2, 0, 3, 1, 4).unbind(0)
-        q = F.elu(q.float()) + 1.0
-        k = F.elu(k.float()) + 1.0
+        q = q.float()
+        k = k.float()
+        if self.use_rope:
+            positions = torch.arange(seq_len, device=x.device)
+            positions = positions.view(1, 1, seq_len).expand(
+                batch, self.n_heads, seq_len
+            )
+            q = rope(q, positions)
+            k = rope(k, positions)
+        q = F.elu(q) + 1.0
+        k = F.elu(k) + 1.0
         v = v.float()
 
         summary = q.new_zeros(batch, self.n_heads, self.head_dim, self.head_dim)
@@ -727,7 +752,7 @@ class MetaModel(nn.Module):
             ]
         )
 
-        self.head_norm = RMSNorm(cfg.d_model, cfg.norm_eps)
+        self.head_norm = nn.RMSNorm(cfg.d_model, cfg.norm_eps)
 
         # Runtime switch: recompute each layer in backward to save memory.
         self.grad_checkpointing = False
@@ -736,8 +761,6 @@ class MetaModel(nn.Module):
         # Restore the router's sequential-order initialisation (apply() resets
         # the embedding table above to normal noise).
         self.layer_router.reset_parameters()
-        if cfg.final_norm:
-            nn.init.constant_(self.head_norm.weight, cfg.final_norm_init)
 
     # ------------------------------------------------------------------
     def _init_weights(self, module: nn.Module) -> None:
@@ -989,14 +1012,37 @@ class MetaModel(nn.Module):
             )
         return state, aux, metrics
 
-    def forward(self, ids: torch.Tensor) -> ModelOutput:
-        hidden, aux, metrics = self._forward_impl(ids, collect_metrics=True)
-        head = self.head_norm(hidden) if self.cfg.final_norm else hidden
+    def forward_features(self, ids: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        """ids: (B, L) -> final hidden (B, L, D), summed routing/MoA aux.
+
+        Skips the tied-head projection so generation only pays for the rows it
+        needs; feed the result to :meth:`project_logits`.
+        """
+        hidden, aux, _ = self._forward_impl(ids, collect_metrics=False)
+        return hidden, aux
+
+    def project_logits(self, hidden: torch.Tensor) -> torch.Tensor:
+        """hidden: (..., D) -> logits over the tied embedding table.
+
+        The head always runs ``head_norm`` before the tied projection, so the
+        logit scale does not ride on the residual-stream RMS, and applies the
+        optional logit softcap.  Callers never re-implement the head.
+        """
+        head = self.head_norm(hidden)
         logits = F.linear(head, self.embedding.weight)
         if self.cfg.logit_softcap > 0:
             cap = self.cfg.logit_softcap
             logits = (cap * torch.tanh(logits.float() / cap)).to(hidden.dtype)
-        return ModelOutput(logits=logits, hidden=hidden, aux_loss=aux, metrics=metrics)
+        return logits
+
+    def forward(self, ids: torch.Tensor) -> ModelOutput:
+        hidden, aux, metrics = self._forward_impl(ids, collect_metrics=True)
+        return ModelOutput(
+            logits=self.project_logits(hidden),
+            hidden=hidden,
+            aux_loss=aux,
+            metrics=metrics,
+        )
 
     def compute_loss(
         self,
